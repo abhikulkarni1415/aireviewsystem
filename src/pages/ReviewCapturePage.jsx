@@ -10,6 +10,23 @@ import {
   saveReviewSubmission,
 } from "../services/profileService";
 
+function resolveReviewPageError(error) {
+  const message =
+    error instanceof Error && error.message
+      ? error.message
+      : "Unknown Firebase error.";
+
+  if (/insufficient permissions|permission-denied|missing or insufficient/i.test(message)) {
+    return "Unable to load this review link due to Firestore rules. Allow public read on reviewLinks and keep users private (the page can still load without users read).";
+  }
+
+  if (/network|failed to fetch|offline|listen|webchannel/i.test(message)) {
+    return "Unable to load this review link due to a Firestore network/transport issue. Try again, disable VPN/proxy/ad-blockers, or enable Firestore long polling.";
+  }
+
+  return `Unable to load this review link. ${message}`;
+}
+
 function ReviewCapturePage() {
   const { slug } = useParams();
 
@@ -56,7 +73,13 @@ function ReviewCapturePage() {
           // Keep page usable even if click increment permission is restricted.
         }
 
-        const profileDetails = await getUserProfile(linkDetails.ownerUid);
+        let profileDetails = null;
+        try {
+          profileDetails = await getUserProfile(linkDetails.ownerUid);
+        } catch (error) {
+          // Public QR page should still work even if users collection is private.
+          profileDetails = null;
+        }
 
         if (active) {
           setOwnerProfile(profileDetails);
@@ -65,9 +88,7 @@ function ReviewCapturePage() {
         if (active) {
           setReviewLink(null);
           setOwnerProfile(null);
-          setErrorMessage(
-            "Unable to load this review link. If you use Firebase, allow public read for reviewLinks in Firestore rules."
-          );
+          setErrorMessage(resolveReviewPageError(error));
         }
       } finally {
         if (active) {

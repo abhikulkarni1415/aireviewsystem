@@ -48,8 +48,15 @@ function requireFirebase() {
 }
 
 function normalizeFirestoreError(error, fallbackMessage) {
-  if (error instanceof Error && error.message) {
-    return new Error(error.message);
+  const errorCode = typeof error?.code === "string" ? error.code : "";
+  const errorMessage = error instanceof Error ? error.message : "";
+
+  if (errorMessage && errorCode) {
+    return new Error(`${errorMessage} [${errorCode}]`);
+  }
+
+  if (errorMessage) {
+    return new Error(errorMessage);
   }
 
   return new Error(fallbackMessage);

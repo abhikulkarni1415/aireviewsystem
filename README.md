@@ -54,6 +54,8 @@ copy .env.example .env
 - `VITE_FIREBASE_MESSAGING_SENDER_ID`
 - `VITE_FIREBASE_APP_ID`
 - `VITE_FIREBASE_MEASUREMENT_ID`
+- `VITE_FIRESTORE_AUTO_DETECT_LONG_POLLING` (optional)
+- `VITE_FIRESTORE_FORCE_LONG_POLLING` (optional)
 - `VITE_AI_PROVIDER`
 - `VITE_AI_API_KEY`
 - `VITE_PAYMENT_GATEWAY_KEY`
@@ -73,6 +75,8 @@ npm run build
 ## Important Notes
 
 - Firebase configuration is required for auth and data operations (profile, links, submissions, and payment logs).
+- Firestore rules should allow public `read` on `reviewLinks` and public `create` on `reviewSubmissions` for QR flow.
+- If your network/proxy blocks Firestore streaming transport, set `VITE_FIRESTORE_FORCE_LONG_POLLING=true`.
 - Google Maps review submission is intentionally manual due platform policy limits. The app stores and copies the review draft, then opens Google Maps.
 - Payment flow is temporary and designed for easy replacement with Razorpay/Stripe/PayU later.
 
