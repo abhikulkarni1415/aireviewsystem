@@ -12,20 +12,15 @@ function HomePage() {
 
       <section className="container page-block cta-band">
         <div>
-          <p className="kicker">Owner Dashboard</p>
-          <h2>Launch your AI review flow in minutes</h2>
+          <h2>Ready to get more reviews?</h2>
           <p>
-            Sign up with email, phone, or Google. Add your business information once,
-            generate your QR, and collect better customer feedback every day.
+            Set up in 5 minutes. No complicated setup, no monthly fees. Just a QR code and AI-powered review suggestions.
           </p>
         </div>
 
         <div className="inline-actions">
           <Link className="btn btn-primary" to="/auth?mode=signup">
-            Start Free Setup
-          </Link>
-          <Link className="btn btn-outline" to="/about">
-            Learn More
+            Start Now
           </Link>
         </div>
       </section>

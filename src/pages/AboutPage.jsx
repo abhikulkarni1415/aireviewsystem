@@ -1,33 +1,39 @@
 function AboutPage() {
   return (
     <section className="container page-block legal-page">
-      <p className="kicker">About Us</p>
-      <h1>We help local businesses earn better reviews with less friction.</h1>
+      <h1>We help stores get better reviews. That's it.</h1>
 
-      <p>
-        VibeCheck was built for founders and store owners who know that reviews shape
-        trust, but do not have time to chase every customer manually. Our platform combines QR
-        routing, guided rating capture, and editable AI review suggestions in one simple flow.
+      <p className="intro-text">
+        VibeCheck started because we got tired of watching small business owners pour time into asking for reviews—and still not getting them. We built a simpler way: a QR code customers actually like using, plus AI drafts the owner can edit.
       </p>
 
-      <h2>Why we built this</h2>
-      <p>
-        Most review tools focus only on links. We wanted to solve the full journey: helping a
-        customer express feedback quickly in their own language while keeping business owners in
-        control of brand tone and quality.
-      </p>
+      <section className="about-section">
+        <h2>The problem we solve</h2>
+        <p>
+          Asking for reviews is awkward. Most people forget, some feel too shy to praise on Google, and store owners end up chasing people weeks later. It's a broken system.
+        </p>
+      </section>
 
-      <h2>What we believe</h2>
-      <p>
-        Better reviews should come from better experiences, not spam. That is why every AI draft
-        is editable, and the final user always decides what to publish.
-      </p>
+      <section className="about-section">
+        <h2>Our approach</h2>
+        <p>
+          We put a QR code at checkout. Customers scan it and see a simple form—rating, name (optional), notes. The AI suggests a draft based on what they said, they can edit it, and it copies to clipboard. Then they paste it on Google Maps. No logins, no friction, no spam.
+        </p>
+      </section>
 
-      <h2>Who this is for</h2>
-      <p>
-        Restaurants, cafes, salons, clinics, retail stores, service providers, and growing
-        multi-location businesses that want a reliable and transparent review system.
-      </p>
+      <section className="about-section">
+        <h2>Why we believe this works</h2>
+        <p>
+          Better reviews come from better experiences. Every AI draft is editable because we're not trying to fool anyone—we're just helping people say what they already think, faster. The business owner always stays in control.
+        </p>
+      </section>
+
+      <section className="about-section">
+        <h2>Who uses VibeCheck</h2>
+        <p>
+          Coffee shops, salons, clinics, restaurants, retail stores, and any business where a glowing review actually brings in customers. From single locations to growing chains, if you care about your Google rating, this is for you.
+        </p>
+      </section>
     </section>
   );
 }

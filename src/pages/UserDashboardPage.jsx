@@ -145,27 +145,11 @@ function UserDashboardPage() {
     <section className="container page-block dashboard-layout">
       <div className="dashboard-hero">
         <div>
-          <p className="kicker">User Dashboard</p>
-          <h1>Welcome, {profile?.fullName || user?.displayName || "Owner"}</h1>
+          <p className="kicker">Your Dashboard</p>
+          <h1>Welcome back, {profile?.fullName || user?.displayName || "Owner"}</h1>
           <p>
-            Manage profile, create Google Maps review QR links, and track AI-assisted review
-            submissions.
+            Manage your profile, create QR links, and watch your reviews come in.
           </p>
-        </div>
-
-        <div className="dashboard-stats">
-          <article>
-            <p>Total QR Links</p>
-            <h3>{links.length}</h3>
-          </article>
-          <article>
-            <p>Review Submissions</p>
-            <h3>{submissions.length}</h3>
-          </article>
-          <article>
-            <p>Avg. Selected Rating</p>
-            <h3>{averageRating || "0.0"}</h3>
-          </article>
         </div>
       </div>
 

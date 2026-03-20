@@ -1,63 +1,68 @@
 function PrivacyPolicyPage() {
   return (
     <section className="container page-block legal-page">
-      <p className="kicker">Privacy Policy</p>
-      <h1>Privacy Policy for VibeCheck</h1>
+      <h1>Privacy Policy</h1>
 
-      <p>
-        This Privacy Policy explains what data we collect, why we collect it, and how it is used
-        within VibeCheck.
+      <p className="intro-text">
+        We take your data seriously. Here's what we collect, why, and how we protect it.
       </p>
 
-      <h2>1. Information we collect</h2>
-      <p>
-        We collect account and business details you provide during signup, such as name, phone,
-        email, business name, business description, location, and product list.
-      </p>
+      <section className="about-section">
+        <h2>What we collect</h2>
+        <p>
+          When you sign up: your name, email, phone number, business name, location, and whatever business details you want to share (products, description, etc.).
+        </p>
+        <p>
+          When customers use VibeCheck: their optional name, rating, and review notes.
+        </p>
+      </section>
 
-      <h2>2. How we use information</h2>
-      <p>
-        We use this information to authenticate users, generate AI-based review suggestions,
-        create QR review links, and show dashboard analytics for your account.
-      </p>
+      <section className="about-section">
+        <h2>What we do with it</h2>
+        <p>
+          We use your info to log you in, generate AI review suggestions, create your QR links, and track your review submissions. That's it. We don't use it for marketing or selling to third parties.
+        </p>
+      </section>
 
-      <h2>3. Review content</h2>
-      <p>
-        Customer-generated and AI-generated review drafts are stored for workflow continuity.
-        Customers can edit review text before final submission.
-      </p>
+      <section className="about-section">
+        <h2>Review drafts</h2>
+        <p>
+          Review text (customer notes + AI suggestions) is stored in your account so you can see your workflow history. You control what gets published to Google—we just store drafts for your reference.
+        </p>
+      </section>
 
-      <h2>4. Third-party services</h2>
-      <p>
-        Your project can be connected to Firebase for authentication and database storage.
-        Google Maps links are used to redirect users to your listing for manual review posting.
-      </p>
+      <section className="about-section">
+        <h2>Third parties we work with</h2>
+        <p>
+          We use Firebase (Google's platform) for logins and data storage. Google Maps links are provided by you, so customers can paste their reviews there. No other third parties have access to your business data.
+        </p>
+      </section>
 
-      <h2>5. Data sharing</h2>
-      <p>
-        We do not sell your personal business data. We only share data with integrated services
-        required to operate your configured workflow.
-      </p>
+      <section className="about-section">
+        <h2>Your rights</h2>
+        <p>
+          You can update your profile anytime from your dashboard. If you want to delete your account and data, contact support and we'll handle it.
+        </p>
+      </section>
 
-      <h2>6. Security and retention</h2>
-      <p>
-        We apply reasonable technical safeguards. Data retention should be configured by your team
-        based on legal and operational requirements.
-      </p>
+      <section className="about-section">
+        <h2>Security</h2>
+        <p>
+          We use standard security practices (encrypted connections, secure databases). But the internet isn't 100% safe—so use a strong password and keep your login secure.
+        </p>
+      </section>
 
-      <h2>7. Your control</h2>
-      <p>
-        You can update profile details from the dashboard at any time and request data deletion
-        through your support workflow.
-      </p>
-
-      <h2>8. Contact</h2>
-      <p>
-        For privacy concerns or data requests, contact your application administrator or support
-        team listed on the Contact page.
-      </p>
+      <section className="about-section">
+        <h2>Questions?</h2>
+        <p>
+          If you have privacy questions or concerns, contact us through the Contact page.
+        </p>
+      </section>
     </section>
   );
+}
+
+export default PrivacyPolicyPage;
 }
 
 export default PrivacyPolicyPage;

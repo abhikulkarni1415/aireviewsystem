@@ -14,69 +14,41 @@ export const navLinks = [
   { label: "Contact", path: "/contact" },
 ];
 
-export const heroStats = [
-  { label: "Businesses onboard", value: "2,500+" },
-  { label: "Avg. rating lift", value: "+1.2 stars" },
-  { label: "Review drafts generated", value: "120K+" },
-];
+export const heroStats = [];
 
 export const featureList = [
   {
     icon: QrCode,
-    title: "Smart QR Routing",
+    title: "QR Code Review Links",
     description:
-      "Create a custom QR for each outlet and send customers directly to your branded review page.",
-  },
-  {
-    icon: Star,
-    title: "Rating-First Experience",
-    description:
-      "Customers select rating first, then get a response-friendly flow designed for better review completion.",
+      "Generate unique QR codes that take customers directly to your review page. No login required.",
   },
   {
     icon: Bot,
-    title: "AI Review Suggestions",
+    title: "AI-Powered Drafts",
     description:
-      "Generate review comments based on your business type, products, location, and service style.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Firebase-Ready Security",
-    description:
-      "Authentication and business data are handled through Firebase Auth and Firestore.",
+      "Get intelligent review suggestions in seconds, then customize them before posting to Google.",
   },
   {
     icon: Gauge,
-    title: "Owner Dashboard",
+    title: "Simple Dashboard",
     description:
-      "Track your links, review submissions, and business profile data from one control center.",
-  },
-  {
-    icon: Wallet,
-    title: "Payment Placeholder",
-    description:
-      "A temporary checkout path is included so you can later drop in Stripe, Razorpay, or any gateway.",
+      "Track your review links and customer feedback all in one place. Easy setup, no technical skills needed.",
   },
 ];
 
 export const testimonials = [
   {
     quote:
-      "We placed one QR stand at checkout and started receiving detailed 5-star reviews in less than a week.",
+      "We went from 2 reviews a month to 15+ within weeks. The QR code at checkout really works, and the AI suggestions save us so much time.",
     name: "Rohit Verma",
     role: "Cafe Owner, Delhi",
   },
   {
     quote:
-      "The AI drafts save our staff time and still sound natural because we can edit every line before posting.",
+      "Our team was skeptical about AI, but these drafts actually sound like us. We just tweak a line or two and post them.",
     name: "Neha Kapoor",
     role: "Salon Manager, Jaipur",
-  },
-  {
-    quote:
-      "Having one dashboard for team profile, location links, and review history made rollout very easy.",
-    name: "Aamir Khan",
-    role: "Retail Chain Ops, Pune",
   },
 ];
 
