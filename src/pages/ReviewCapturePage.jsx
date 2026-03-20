@@ -1,5 +1,5 @@
 import { ArrowLeft, ExternalLink, WandSparkles, Copy, Check } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import RatingPicker from "../components/review/RatingPicker";
 import { generateAiReviewSuggestion } from "../services/aiReviewService";
@@ -34,19 +34,18 @@ function ReviewCapturePage() {
   const [reviewLink, setReviewLink] = useState(null);
   const [ownerProfile, setOwnerProfile] = useState(null);
 
+  const [customerName] = useState("");
   const [rating, setRating] = useState(5);
-  const [customerName, setCustomerName] = useState("");
   const [extraNotes, setExtraNotes] = useState("");
   const [reviewText, setReviewText] = useState("");
-  const [aiProvider, setAiProvider] = useState("demo");
-  const [providerNotice, setProviderNotice] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const [generating, setGenerating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
+  // Load review page data
   useEffect(() => {
     let active = true;
 
@@ -71,14 +70,13 @@ function ReviewCapturePage() {
         try {
           await incrementReviewLinkClick(slug);
         } catch (error) {
-          // Keep page usable even if click increment permission is restricted.
+          // Keep page usable
         }
 
         let profileDetails = null;
         try {
           profileDetails = await getUserProfile(linkDetails.ownerUid);
         } catch (error) {
-          // Public QR page should still work even if users collection is private.
           profileDetails = null;
         }
 
@@ -105,42 +103,36 @@ function ReviewCapturePage() {
     };
   }, [slug]);
 
-  const businessProfile = useMemo(() => {
-    if (!reviewLink) {
-      return null;
+  // Generate an initial suggestion once the page data is loaded.
+  useEffect(() => {
+    if (!loadingPage && reviewLink && !reviewText) {
+      void generateReview(rating);
     }
+  }, [loadingPage, reviewLink]);
 
-    return {
-      businessName: ownerProfile?.businessName || reviewLink.businessName,
-      businessDescription:
-        ownerProfile?.businessDescription || reviewLink.businessDescription || "",
-      businessLocation: ownerProfile?.businessLocation || reviewLink.businessLocation || "",
-      productList: ownerProfile?.productList || [],
-    };
-  }, [ownerProfile, reviewLink]);
+  const businessProfile = {
+    businessName: ownerProfile?.businessName || reviewLink?.businessName || "Business",
+    businessDescription:
+      ownerProfile?.businessDescription || reviewLink?.businessDescription || "",
+    businessLocation: ownerProfile?.businessLocation || reviewLink?.businessLocation || "",
+    productList: ownerProfile?.productList || [],
+  };
 
-  const generateSuggestion = async () => {
-    if (!reviewLink) {
-      return;
-    }
-
+  const generateReview = async (ratingValue = rating) => {
     setGenerating(true);
     setErrorMessage("");
-    setProviderNotice("");
 
     try {
       const generated = await generateAiReviewSuggestion({
-        rating,
+        rating: ratingValue,
         businessProfile,
         customerName,
         extraNotes,
       });
 
       setReviewText(generated.text);
-      setAiProvider(generated.provider);
-      setProviderNotice(generated.fallbackReason || "");
     } catch (error) {
-      setErrorMessage(error.message || "Unable to generate AI suggestion.");
+      setErrorMessage(error.message || "Unable to generate review. Please try again.");
     } finally {
       setGenerating(false);
     }
@@ -148,7 +140,7 @@ function ReviewCapturePage() {
 
   const handleCopyReview = async () => {
     if (!reviewText.trim()) {
-      setErrorMessage("Please generate or write a review first.");
+      setErrorMessage("No review to copy.");
       return;
     }
 
@@ -156,7 +148,7 @@ function ReviewCapturePage() {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(reviewText);
       } else {
-        // Fallback for older browsers
+        // Fallback
         const textArea = document.createElement("textarea");
         textArea.value = reviewText;
         textArea.style.position = "fixed";
@@ -170,32 +162,24 @@ function ReviewCapturePage() {
 
       setCopied(true);
       setErrorMessage("");
-      setTimeout(() => setCopied(false), 2000); // Reset after 2 seconds
+      setTimeout(() => setCopied(false), 2000);
     } catch (error) {
-      setErrorMessage("Failed to copy review. Please copy manually.");
+      setErrorMessage("Failed to copy.");
     }
   };
 
-  useEffect(() => {
-    if (!reviewLink) {
+  const handleSubmitReview = async () => {
+    if (!reviewText.trim()) {
+      setErrorMessage("Please add a review first.");
       return;
     }
 
-    void generateSuggestion();
-  }, [reviewLink, rating]);
-
-  const handleSubmitReview = async (event) => {
-    event.preventDefault();
     setSubmitting(true);
     setErrorMessage("");
     setStatusMessage("");
 
     try {
-      if (!reviewText.trim()) {
-        throw new Error("Please write or generate a review message.");
-      }
-
-      // Save review submission to Firebase
+      // Save to database
       await saveReviewSubmission({
         slug,
         ownerUid: reviewLink.ownerUid,
@@ -204,45 +188,22 @@ function ReviewCapturePage() {
         customerName,
       });
 
-      // Copy review text to clipboard for user convenience
-      let clipboardSuccess = false;
-      if (navigator?.clipboard?.writeText) {
-        try {
+      // Copy to clipboard
+      try {
+        if (navigator?.clipboard?.writeText) {
           await navigator.clipboard.writeText(reviewText);
-          clipboardSuccess = true;
-        } catch (clipboardError) {
-          console.warn("Clipboard copy failed, trying fallback method", clipboardError);
-          // Fallback: use older method
-          try {
-            const textArea = document.createElement("textarea");
-            textArea.value = reviewText;
-            textArea.style.position = "fixed";
-            textArea.style.left = "-999999px";
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            document.execCommand("copy");
-            document.body.removeChild(textArea);
-            clipboardSuccess = true;
-          } catch (fallbackError) {
-            console.warn("Fallback clipboard method also failed", fallbackError);
-          }
         }
+      } catch (clipboardError) {
+        console.warn("Could not copy to clipboard");
       }
 
-      // Open Google Maps in new tab
+      // Open Google Maps
       window.open(reviewLink.googleMapsUrl, "_blank", "noopener,noreferrer");
-
-      // Show success message with instructions
-      const clipboardMsg = clipboardSuccess
-        ? "Your review has been copied to clipboard. "
-        : "Your review has been saved. ";
       setStatusMessage(
-        clipboardMsg +
-        "Google Maps opened in a new tab. Click in the review text box and paste (Ctrl+V or Cmd+V) to submit your review."
+        "Review copied to clipboard. Google Maps opened in a new tab. Paste and submit there."
       );
     } catch (error) {
-      setErrorMessage(error.message || "Unable to save review.");
+      setErrorMessage(error.message || "Could not save review.");
     } finally {
       setSubmitting(false);
     }
@@ -252,18 +213,19 @@ function ReviewCapturePage() {
     return (
       <section className="review-page-shell">
         <div className="review-card">
-          <h2>Loading review page...</h2>
+          <h2>Loading...</h2>
         </div>
       </section>
     );
   }
 
+  // Error state
   if (!reviewLink) {
     return (
       <section className="review-page-shell">
         <div className="review-card">
-          <h2>Review page not found</h2>
-          <p>The QR code may be invalid or this link was removed.</p>
+          <h2>Link not found</h2>
+          <p>This review link may have been removed or is incorrect.</p>
           {errorMessage && <p className="error-text">{errorMessage}</p>}
           <Link to="/" className="btn btn-outline">
             <ArrowLeft size={16} />
@@ -274,6 +236,7 @@ function ReviewCapturePage() {
     );
   }
 
+  // Rating and review
   return (
     <section className="review-page-shell">
       <div className="review-card">
@@ -283,57 +246,61 @@ function ReviewCapturePage() {
         </Link>
 
         <p className="kicker">Leave Your Feedback</p>
-        <h1>{businessProfile?.businessName || "Business"}</h1>
-        <p>{businessProfile?.businessLocation || ""}</p>
+        <h1>{businessProfile.businessName}</h1>
 
-        <form className="form-grid" onSubmit={handleSubmitReview}>
-          <label className="span-2">
-            Select Rating
-            <RatingPicker rating={rating} onChange={setRating} />
-          </label>
-
-          <label>
-            Your Name (optional)
-            <input
-              type="text"
-              value={customerName}
-              onChange={(event) => setCustomerName(event.target.value)}
-              placeholder="Rahul"
+        <div className="review-form">
+          <div className="form-group">
+            <label className="form-label">Your Rating</label>
+            <RatingPicker
+              rating={rating}
+              onChange={(value) => {
+                setRating(value);
+                void generateReview(value);
+              }}
             />
-          </label>
+          </div>
 
-          <label>
-            Notes for AI (optional)
+          <div className="form-group">
+            <label className="form-label">
+              Anything else we should know? (optional)
+            </label>
             <input
               type="text"
+              placeholder="e.g., Quick service, friendly staff, great quality"
               value={extraNotes}
-              onChange={(event) => setExtraNotes(event.target.value)}
-              placeholder="Mention quick service and friendly staff"
+              onChange={(e) => setExtraNotes(e.target.value)}
+              className="form-input"
             />
-          </label>
+          </div>
 
-          <label className="span-2">
-            AI Suggested Review (editable)
+          <div className="form-group">
+            <label className="form-label">Your Review</label>
             <textarea
               value={reviewText}
-              onChange={(event) => setReviewText(event.target.value)}
-              rows={7}
+              onChange={(e) => setReviewText(e.target.value)}
+              rows={5}
+              className="form-textarea"
+              placeholder="Your review will appear here"
             />
-          </label>
+          </div>
 
-          <div className="span-2 inline-actions">
+          {reviewText && (
+            <p className="review-hint">
+              Feel free to edit this before submitting. Make sure it sounds like you!
+            </p>
+          )}
+
+          <div className="action-buttons">
             <button
-              type="button"
               className="btn btn-outline"
-              onClick={generateSuggestion}
+              onClick={generateReview}
               disabled={generating}
             >
               <WandSparkles size={16} />
-              {generating ? "Generating..." : "Regenerate AI Suggestion"}
+              {generating ? "Generating..." : "Generate with AI"}
             </button>
 
             <button
-              type="button"
               className={`btn ${copied ? "btn-success" : "btn-outline"}`}
               onClick={handleCopyReview}
               disabled={!reviewText.trim()}
@@ -351,24 +318,21 @@ function ReviewCapturePage() {
               )}
             </button>
 
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? "Saving..." : "Continue To Google Maps"}
+            <button
+              className="btn btn-primary"
+              onClick={handleSubmitReview}
+              disabled={submitting || !reviewText.trim()}
+            >
+              {submitting ? "Submitting..." : "Submit to Google Maps"}
+              <ExternalLink size={16} />
             </button>
           </div>
-        </form>
 
-        <p className="small-note">
-          Due to Google platform policies, posting is completed manually on Google Maps. Your
-          text is saved and copied for convenience.
-        </p>
+          <p className="form-info">
+            Your review will be copied to your clipboard & Google Maps will open. Paste it there to submit.
+          </p>
 
-        <p className="small-note">Suggestion provider: {aiProvider}</p>
-        {providerNotice && <p className="small-note">Provider note: {providerNotice}</p>}
-
-        <a className="btn btn-ghost" href={reviewLink.googleMapsUrl} target="_blank" rel="noreferrer">
-          <ExternalLink size={14} />
-          Open Google Maps Link
-        </a>
+        </div>
 
         {errorMessage && <p className="error-text">{errorMessage}</p>}
         {statusMessage && <p className="success-text">{statusMessage}</p>}

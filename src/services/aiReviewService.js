@@ -18,7 +18,9 @@ function productsAsText(productList) {
     return `${productList[0]} and ${productList[1]}`;
   }
 
-  return `${productList.slice(0, -1).join(", ")}, and ${productList[productList.length - 1]}`;
+  const head = productList.slice(0, -1).join(", ");
+  const last = productList[productList.length - 1];
+  return `${head}, and ${last}`;
 }
 
 function toneFromRating(rating) {
@@ -64,18 +66,14 @@ function toneFromRating(rating) {
 function buildFallbackReview({ rating, businessProfile, customerName, extraNotes }) {
   const tone = toneFromRating(rating);
   const businessName = businessProfile?.businessName || "this business";
-  const location = businessProfile?.businessLocation || "the location";
   const productSentence = productsAsText(businessProfile?.productList);
-  const customerIntro = customerName ? `I am ${customerName}, and ` : "";
+  const customerIntro = customerName ? `${customerName}: ` : "";
+  const noteSnippet = extraNotes ? ` ${extraNotes.trim()}.` : "";
 
-  const noteSnippet = extraNotes
-    ? ` The part I noticed most was: ${extraNotes.trim()}.`
-    : "";
-
-  return `${customerIntro}my visit to ${businessName} in ${location} was ${tone.adjective}. The team around ${productSentence} was friendly, and the overall service ${tone.outcome}.${noteSnippet} I ${tone.recommend} ${businessName} to anyone looking for quality in this category.`;
+  return `${customerIntro}${businessName} was ${tone.adjective}. Great team for ${productSentence}. ${tone.recommendation} this place.${noteSnippet}`;
 }
 
-function createPrompt({ rating, businessProfile, customerName, extraNotes }) {
+function createPrompt({ rating, isSatisfied, businessProfile, customerName, extraNotes }) {
   const businessName = businessProfile?.businessName || "Business";
   const businessDescription = businessProfile?.businessDescription || "";
   const location = businessProfile?.businessLocation || "";
@@ -83,7 +81,26 @@ function createPrompt({ rating, businessProfile, customerName, extraNotes }) {
     ? businessProfile.productList.join(", ")
     : "";
 
-  return `Write one Google review comment in plain English.\nBusiness Name: ${businessName}\nBusiness Description: ${businessDescription}\nLocation: ${location}\nProducts: ${products}\nRating: ${rating}\nCustomer Name: ${customerName || "Not provided"}\nExtra Notes: ${extraNotes || "None"}\nConstraints: 60-110 words, authentic tone, no hashtags, no emojis.`;
+    let toneInstruction = "";
+    if (isSatisfied === false) {
+      toneInstruction = "IMPORTANT: Customer explicitly said they are NOT satisfied. Write a negative review expressing dissatisfaction while remaining fair.";
+    } else if (isSatisfied === true) {
+      toneInstruction = "IMPORTANT: Customer explicitly said they WERE satisfied. Write a positive review reflecting their satisfaction.";
+    } else {
+      toneInstruction = "Use the rating as the primary tone guide. Rating is " + rating + "/5.";
+    }
+
+    return `Write one Google review comment in plain English.
+  ${toneInstruction}
+
+  Business Name: ${businessName}
+  Business Description: ${businessDescription}
+  Location: ${location}
+  Products: ${products}
+  Rating: ${rating}/5
+  Customer Name: ${customerName || "Not provided"}
+  Extra Notes: ${extraNotes || "None"}
+  Constraints: 12-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, no emojis.`;
 }
 
 function canCallProvider() {
@@ -194,6 +211,7 @@ async function tryProviderGeneration(prompt) {
 
 export async function generateAiReviewSuggestion({
   rating,
+  isSatisfied,
   businessProfile,
   customerName,
   extraNotes,
@@ -201,6 +219,7 @@ export async function generateAiReviewSuggestion({
   const safeRating = Math.max(1, Math.min(5, Number(rating) || 5));
   const prompt = createPrompt({
     rating: safeRating,
+    isSatisfied,
     businessProfile,
     customerName,
     extraNotes,

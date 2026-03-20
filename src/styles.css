@@ -877,6 +877,149 @@ button {
   background: rgba(255, 224, 187, 0.72);
 }
 
+/* Multi-step review form styles */
+.step-container {
+  display: grid;
+  gap: 1.2rem;
+  margin-top: 1.5rem;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.required {
+  color: #ef4444;
+  margin-left: 0.3rem;
+}
+
+.form-input,
+.form-textarea {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  transition: border-color 180ms ease;
+}
+
+.form-input:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(15, 109, 91, 0.1);
+}
+
+.form-textarea {
+  font-family: inherit;
+  resize: vertical;
+}
+
+.satisfaction-question {
+  text-align: center;
+}
+
+.question-text {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  color: var(--ink);
+}
+
+.satisfaction-buttons {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 1.5rem;
+}
+
+.btn-large {
+  padding: 1rem 1.2rem;
+  font-size: 1rem;
+  border-radius: 12px;
+  font-weight: 600;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.btn-large:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.btn-satisfaction-yes {
+  background: rgba(16, 185, 129, 0.15);
+  border: 2px solid rgba(16, 185, 129, 0.3);
+  color: #047857;
+}
+
+.btn-satisfaction-yes:hover:not(:disabled) {
+  border-color: rgba(16, 185, 129, 0.6);
+  background: rgba(16, 185, 129, 0.25);
+}
+
+.btn-satisfaction-no {
+  background: rgba(248, 113, 113, 0.15);
+  border: 2px solid rgba(248, 113, 113, 0.3);
+  color: #dc2626;
+}
+
+.btn-satisfaction-no:hover:not(:disabled) {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(248, 113, 113, 0.25);
+}
+
+.review-form {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.form-group {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+}
+
+.btn-small {
+  padding: 0.5rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.form-info {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin-top: 0.5rem;
+}
+
+.review-hint {
+  font-size: 0.9rem;
+  color: #16a34a;
+  margin-top: -0.5rem;
+  padding: 0.6rem;
+  background: rgba(22, 163, 74, 0.08);
+  border-left: 3px solid #16a34a;
+  padding-left: 0.8rem;
+  border-radius: 4px;
+}
+
+.location-text {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin-top: 0.5rem;
+}
+
 .empty-state-card {
   text-align: center;
   display: grid;
