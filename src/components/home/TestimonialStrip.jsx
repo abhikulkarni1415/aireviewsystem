@@ -5,7 +5,7 @@ function TestimonialStrip() {
     <section className="container page-block">
       <div className="section-head">
         <p className="kicker">Testimonials</p>
-        <h2>Businesses using Review Orbit AI</h2>
+        <h2>Businesses using VibeCheck</h2>
       </div>
 
       <div className="testimonial-grid">

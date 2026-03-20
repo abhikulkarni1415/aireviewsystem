@@ -5,7 +5,7 @@ function AboutPage() {
       <h1>We help local businesses earn better reviews with less friction.</h1>
 
       <p>
-        Review Orbit AI was built for founders and store owners who know that reviews shape
+        VibeCheck was built for founders and store owners who know that reviews shape
         trust, but do not have time to chase every customer manually. Our platform combines QR
         routing, guided rating capture, and editable AI review suggestions in one simple flow.
       </p>

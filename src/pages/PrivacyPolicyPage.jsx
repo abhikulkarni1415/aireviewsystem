@@ -2,11 +2,11 @@ function PrivacyPolicyPage() {
   return (
     <section className="container page-block legal-page">
       <p className="kicker">Privacy Policy</p>
-      <h1>Privacy Policy for Review Orbit AI</h1>
+      <h1>Privacy Policy for VibeCheck</h1>
 
       <p>
         This Privacy Policy explains what data we collect, why we collect it, and how it is used
-        within Review Orbit AI.
+        within VibeCheck.
       </p>
 
       <h2>1. Information we collect</h2>

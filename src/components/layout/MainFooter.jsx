@@ -5,7 +5,7 @@ function MainFooter() {
     <footer className="main-footer">
       <div className="container footer-grid">
         <section>
-          <h3>Review Orbit AI</h3>
+          <h3>VibeCheck</h3>
           <p>
             Build stronger trust for your business with QR-driven review capture, AI drafts,
             and owner-first controls.
@@ -31,7 +31,7 @@ function MainFooter() {
       </div>
 
       <div className="container footer-bottom">
-        <p>Copyright {new Date().getFullYear()} Review Orbit AI. All rights reserved.</p>
+        <p>Copyright {new Date().getFullYear()} VibeCheck. All rights reserved.</p>
       </div>
     </footer>
   );

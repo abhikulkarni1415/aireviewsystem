@@ -27,10 +27,10 @@ function MainNavbar() {
       )}
       <div className="container main-nav">
         <Link to="/" className="brand-lockup" onClick={closeMenu}>
-          <span className="brand-badge">RO</span>
+          <span className="brand-badge">VC</span>
           <div>
-            <p className="brand-name">Review Orbit AI</p>
-            <p className="brand-subtext">Smart Google Review Engine</p>
+            <p className="brand-name">VibeCheck</p>
+            <p className="brand-subtext">Smart Review Engine</p>
           </div>
         </Link>
 

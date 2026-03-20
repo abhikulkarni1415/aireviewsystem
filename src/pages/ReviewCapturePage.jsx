@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, WandSparkles } from "lucide-react";
+import { ArrowLeft, ExternalLink, WandSparkles, Copy, Check } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import RatingPicker from "../components/review/RatingPicker";
@@ -43,6 +43,7 @@ function ReviewCapturePage() {
 
   const [generating, setGenerating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
@@ -145,6 +146,36 @@ function ReviewCapturePage() {
     }
   };
 
+  const handleCopyReview = async () => {
+    if (!reviewText.trim()) {
+      setErrorMessage("Please generate or write a review first.");
+      return;
+    }
+
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(reviewText);
+      } else {
+        // Fallback for older browsers
+        const textArea = document.createElement("textarea");
+        textArea.value = reviewText;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-999999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textArea);
+      }
+
+      setCopied(true);
+      setErrorMessage("");
+      setTimeout(() => setCopied(false), 2000); // Reset after 2 seconds
+    } catch (error) {
+      setErrorMessage("Failed to copy review. Please copy manually.");
+    }
+  };
+
   useEffect(() => {
     if (!reviewLink) {
       return;
@@ -164,6 +195,7 @@ function ReviewCapturePage() {
         throw new Error("Please write or generate a review message.");
       }
 
+      // Save review submission to Firebase
       await saveReviewSubmission({
         slug,
         ownerUid: reviewLink.ownerUid,
@@ -172,13 +204,42 @@ function ReviewCapturePage() {
         customerName,
       });
 
+      // Copy review text to clipboard for user convenience
+      let clipboardSuccess = false;
       if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(reviewText);
+        try {
+          await navigator.clipboard.writeText(reviewText);
+          clipboardSuccess = true;
+        } catch (clipboardError) {
+          console.warn("Clipboard copy failed, trying fallback method", clipboardError);
+          // Fallback: use older method
+          try {
+            const textArea = document.createElement("textarea");
+            textArea.value = reviewText;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-999999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            document.execCommand("copy");
+            document.body.removeChild(textArea);
+            clipboardSuccess = true;
+          } catch (fallbackError) {
+            console.warn("Fallback clipboard method also failed", fallbackError);
+          }
+        }
       }
 
+      // Open Google Maps in new tab
       window.open(reviewLink.googleMapsUrl, "_blank", "noopener,noreferrer");
+
+      // Show success message with instructions
+      const clipboardMsg = clipboardSuccess
+        ? "Your review has been copied to clipboard. "
+        : "Your review has been saved. ";
       setStatusMessage(
-        "Your review draft is saved. Google Maps opened in a new tab. Paste and submit there."
+        clipboardMsg +
+        "Google Maps opened in a new tab. Click in the review text box and paste (Ctrl+V or Cmd+V) to submit your review."
       );
     } catch (error) {
       setErrorMessage(error.message || "Unable to save review.");
@@ -269,6 +330,25 @@ function ReviewCapturePage() {
             >
               <WandSparkles size={16} />
               {generating ? "Generating..." : "Regenerate AI Suggestion"}
+            </button>
+
+            <button
+              type="button"
+              className={`btn ${copied ? "btn-success" : "btn-outline"}`}
+              onClick={handleCopyReview}
+              disabled={!reviewText.trim()}
+            >
+              {copied ? (
+                <>
+                  <Check size={16} />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy size={16} />
+                  Copy Review
+                </>
+              )}
             </button>
 
             <button type="submit" className="btn btn-primary" disabled={submitting}>

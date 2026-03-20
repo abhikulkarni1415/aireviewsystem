@@ -1,4 +1,4 @@
-# Review Orbit AI
+# VibeCheck
 
 AI-based Google review system built with React + Vite, designed for local businesses and multi-store operators.
 
