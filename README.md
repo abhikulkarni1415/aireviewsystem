@@ -13,14 +13,21 @@ AI-based Google review system built with React + Vite, designed for local busine
 - Firebase-backed auth/data with Firestore as the source of truth.
 - User dashboard where each account can:
 	- Manage business profile
-	- Create QR review links for Google Maps stores
+	- Create QR review links for Google Maps stores (subscription-time limited)
 	- View review submissions and payment placeholder logs
+- Admin console at `/adminConsole` where admin users can:
+	- Login with email/password and role-based access (`isAdmin: true` in user profile)
+	- View all users, links, submissions, payments, and total review count
+	- Check each user's remaining subscription time and payment activity
+	- Add/update user profiles and remove user data
+	- Update runtime AI API provider/model/key without redeploy
 - Public QR destination page where customers can:
 	- Select star rating
 	- Receive AI-generated review suggestion based on business profile
 	- Edit review text before submit
 	- Continue to Google Maps (manual final posting)
 - Temporary payment gateway section (placeholder) with transactions saved in Firestore.
+- Subscription model support (3 month, 6 month, yearly plans) with QR expiration enforcement.
 
 ## Tech Stack
 
@@ -76,9 +83,11 @@ npm run build
 
 - Firebase configuration is required for auth and data operations (profile, links, submissions, and payment logs).
 - Firestore rules should allow public `read` on `reviewLinks` and public `create` on `reviewSubmissions` for QR flow.
+- Firestore rules should include admin checks using `users/{uid}.isAdmin == true` for admin console operations.
 - If your network/proxy blocks Firestore streaming transport, set `VITE_FIRESTORE_FORCE_LONG_POLLING=true`.
 - Google Maps review submission is intentionally manual due platform policy limits. The app stores and copies the review draft, then opens Google Maps.
 - Payment flow is temporary and designed for easy replacement with Razorpay/Stripe/PayU later.
+- Runtime API key updates are stored in Firestore `appSettings/runtime` and read by the client at runtime.
 
 ## Project Routes
 
@@ -88,4 +97,5 @@ npm run build
 - `/contact` Contact
 - `/auth` Login/Signup
 - `/dashboard` Protected owner dashboard
+- `/adminConsole` Admin login and management console
 - `/r/:slug` Public review page for QR links

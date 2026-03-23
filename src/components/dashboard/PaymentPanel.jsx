@@ -15,13 +15,12 @@ function PaymentPanel({ onStartCheckout, latestPayment, processing }) {
       <div className="card-heading-row">
         <div>
           <p className="kicker">Payment Gateway</p>
-          <h3>Temporary checkout placeholder</h3>
+          <h3>Subscription plans</h3>
         </div>
       </div>
 
       <p>
-        This section is intentionally temporary. Hook your real gateway later and keep the same
-        UI flow.
+        Select a plan to activate your QR links for the chosen subscription duration.
       </p>
 
       <div className="plan-grid">
@@ -29,6 +28,7 @@ function PaymentPanel({ onStartCheckout, latestPayment, processing }) {
           <article className="plan-card" key={plan.id}>
             <h4>{plan.title}</h4>
             <p className="plan-price">{formatCurrency(plan.amountInr)}</p>
+            <p className="small-note">Duration: {plan.durationMonths} month(s)</p>
             <p>{plan.summary}</p>
             <button
               type="button"
@@ -37,7 +37,7 @@ function PaymentPanel({ onStartCheckout, latestPayment, processing }) {
               onClick={() => onStartCheckout(plan)}
             >
               <CreditCard size={14} />
-              {processing ? "Processing..." : "Start Temporary Checkout"}
+              {processing ? "Processing..." : "Activate Subscription"}
             </button>
           </article>
         ))}

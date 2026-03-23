@@ -8,7 +8,12 @@ import {
   getReviewLinksByOwner,
   getSubmissionsByOwner,
 } from "../services/profileService";
-import { listOwnerPayments, startTemporaryCheckout } from "../services/paymentService";
+import {
+  getActiveSubscriptionFromPayments,
+  getRemainingDurationLabel,
+  listOwnerPayments,
+  startTemporaryCheckout,
+} from "../services/paymentService";
 
 function formatDate(timestamp) {
   if (!timestamp) {
@@ -74,6 +79,18 @@ function UserDashboardPage() {
     return (totalRating / submissions.length).toFixed(1);
   }, [submissions]);
 
+  const activeSubscription = useMemo(() => {
+    const subscription = getActiveSubscriptionFromPayments(payments);
+    if (!subscription) {
+      return null;
+    }
+
+    return {
+      ...subscription,
+      remainingLabel: getRemainingDurationLabel(subscription.subscriptionEndAt),
+    };
+  }, [payments]);
+
   const handleProfileSave = async (profileInput) => {
     setSavingProfile(true);
     setFeedbackMessage("");
@@ -97,6 +114,11 @@ function UserDashboardPage() {
     setCreatingLink(true);
 
     try {
+      const subscription = getActiveSubscriptionFromPayments(payments);
+      if (!subscription) {
+        throw new Error("No active subscription found. Please purchase a plan first.");
+      }
+
       const reviewLink = await createReviewLink({
         ownerUid: user.uid,
         businessName: profile?.businessName || "My Business",
@@ -104,6 +126,10 @@ function UserDashboardPage() {
         businessLocation: profile?.businessLocation || "",
         productList: profile?.productList || [],
         googleMapsUrl,
+        planId: subscription.planId,
+        durationMonths: subscription.durationMonths,
+        subscriptionStartAt: subscription.subscriptionStartAt,
+        subscriptionEndAt: subscription.subscriptionEndAt,
       });
 
       const ownerLinks = await getReviewLinksByOwner(user.uid);
@@ -128,12 +154,13 @@ function UserDashboardPage() {
         ownerUid: user.uid,
         planId: plan.id,
         amountInr: plan.amountInr,
+        durationMonths: plan.durationMonths,
       });
 
       setLatestPayment(payment);
       const ownerPayments = await listOwnerPayments(user.uid);
       setPayments(ownerPayments);
-      setFeedbackMessage("Temporary checkout initialized.");
+      setFeedbackMessage("Subscription activated successfully.");
     } catch (error) {
       setFeedbackMessage(error.message || "Unable to start checkout.");
     } finally {
@@ -150,6 +177,13 @@ function UserDashboardPage() {
           <p>
             Manage your profile, create QR links, and watch your reviews come in.
           </p>
+          {activeSubscription ? (
+            <p className="small-note">
+              Active subscription: {activeSubscription.planId} | Remaining: {activeSubscription.remainingLabel}
+            </p>
+          ) : (
+            <p className="small-note">No active subscription. Buy a plan to enable QR links.</p>
+          )}
         </div>
       </div>
 
@@ -174,6 +208,7 @@ function UserDashboardPage() {
             links={links}
             onCreateLink={handleCreateLink}
             creating={creatingLink}
+            subscriptionSummary={activeSubscription}
           />
 
           <PaymentPanel
@@ -225,7 +260,10 @@ function UserDashboardPage() {
                       <p className="table-main">{paymentItem.planId}</p>
                       <p className="table-sub">Status: {paymentItem.status}</p>
                     </div>
-                    <p className="table-sub">{formatDate(paymentItem.createdAt)}</p>
+                    <div>
+                      <p className="table-sub">Ends: {formatDate(paymentItem.subscriptionEndAt)}</p>
+                      <p className="table-sub">{formatDate(paymentItem.createdAt)}</p>
+                    </div>
                   </div>
                 ))}
               </div>

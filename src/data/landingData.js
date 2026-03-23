@@ -54,21 +54,24 @@ export const testimonials = [
 
 export const paymentPlans = [
   {
-    id: "starter",
-    title: "Starter",
-    amountInr: 499,
-    summary: "One store, QR + AI review page, basic dashboard",
-  },
-  {
-    id: "growth",
-    title: "Growth",
+    id: "quarterly",
+    title: "Quarterly",
     amountInr: 1499,
-    summary: "Multi-outlet support, priority AI suggestions, analytics-ready",
+    durationMonths: 3,
+    summary: "One store, QR + AI review page for 3 months",
   },
   {
-    id: "scale",
-    title: "Scale",
-    amountInr: 3499,
-    summary: "Advanced support, custom workflows, priority integrations",
+    id: "halfyearly",
+    title: "Half Yearly",
+    amountInr: 2699,
+    durationMonths: 6,
+    summary: "One store, QR + AI review page for 6 months",
+  },
+  {
+    id: "yearly",
+    title: "Yearly",
+    amountInr: 4499,
+    durationMonths: 12,
+    summary: "Best value annual subscription for uninterrupted QR reviews",
   },
 ];

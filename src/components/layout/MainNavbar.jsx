@@ -8,7 +8,7 @@ import { isFirebaseEnabled } from "../../services/firebase";
 function MainNavbar() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const { user, signOutUser } = useAuth();
+  const { user, profile, signOutUser } = useAuth();
 
   const closeMenu = () => {
     setMenuOpen(false);
@@ -57,6 +57,11 @@ function MainNavbar() {
 
           {user ? (
             <>
+              {profile?.isAdmin && (
+                <Link to="/adminConsole" className="btn btn-small btn-ghost" onClick={closeMenu}>
+                  Admin Console
+                </Link>
+              )}
               <Link to="/dashboard" className="btn btn-small btn-primary" onClick={closeMenu}>
                 Dashboard
               </Link>

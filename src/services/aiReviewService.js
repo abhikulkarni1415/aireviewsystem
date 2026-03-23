@@ -1,9 +1,63 @@
+import { doc, getDoc } from "firebase/firestore";
+import { db, isFirebaseEnabled } from "./firebase";
+
 const rawAiProvider = String(import.meta.env.VITE_AI_PROVIDER || "demo")
   .toLowerCase()
   .trim();
-const aiProvider = rawAiProvider === "gorq" ? "groq" : rawAiProvider;
-const aiApiKey = String(import.meta.env.VITE_AI_API_KEY || "");
-const aiModel = String(import.meta.env.VITE_AI_MODEL || "").trim();
+const envAiProvider = rawAiProvider === "gorq" ? "groq" : rawAiProvider;
+const envAiApiKey = String(import.meta.env.VITE_AI_API_KEY || "");
+const envAiModel = String(import.meta.env.VITE_AI_MODEL || "").trim();
+
+let runtimeConfigCache = null;
+let runtimeConfigFetchedAt = 0;
+const runtimeConfigTtlMs = 45 * 1000;
+
+function normalizeRuntimeProvider(providerValue) {
+  const normalized = String(providerValue || "").trim().toLowerCase();
+  if (!normalized) {
+    return envAiProvider;
+  }
+
+  return normalized === "gorq" ? "groq" : normalized;
+}
+
+async function resolveRuntimeAiConfig() {
+  const now = Date.now();
+  if (runtimeConfigCache && now - runtimeConfigFetchedAt < runtimeConfigTtlMs) {
+    return runtimeConfigCache;
+  }
+
+  const fallbackConfig = {
+    provider: envAiProvider,
+    apiKey: envAiApiKey,
+    model: envAiModel,
+  };
+
+  if (!isFirebaseEnabled || !db) {
+    runtimeConfigCache = fallbackConfig;
+    runtimeConfigFetchedAt = now;
+    return fallbackConfig;
+  }
+
+  try {
+    const snapshot = await getDoc(doc(db, "appSettings", "runtime"));
+    const settingData = snapshot.exists() ? snapshot.data() : null;
+
+    const nextConfig = {
+      provider: normalizeRuntimeProvider(settingData?.aiProvider),
+      apiKey: String(settingData?.aiApiKey || envAiApiKey || ""),
+      model: String(settingData?.aiModel || envAiModel || "").trim(),
+    };
+
+    runtimeConfigCache = nextConfig;
+    runtimeConfigFetchedAt = now;
+    return nextConfig;
+  } catch (error) {
+    runtimeConfigCache = fallbackConfig;
+    runtimeConfigFetchedAt = now;
+    return fallbackConfig;
+  }
+}
 
 function productsAsText(productList) {
   if (!Array.isArray(productList) || productList.length === 0) {
@@ -73,6 +127,19 @@ function buildFallbackReview({ rating, businessProfile, customerName, extraNotes
   return `${customerIntro}${businessName} was ${tone.adjective}. Great team for ${productSentence}. ${tone.recommendation} this place.${noteSnippet}`;
 }
 
+function sanitizeGeneratedReview(text) {
+  if (typeof text !== "string") {
+    return "";
+  }
+
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^["'`]+|["'`]+$/g, "")
+    .trim();
+}
+
 function createPrompt({ rating, isSatisfied, businessProfile, customerName, extraNotes }) {
   const businessName = businessProfile?.businessName || "Business";
   const businessDescription = businessProfile?.businessDescription || "";
@@ -100,16 +167,19 @@ function createPrompt({ rating, isSatisfied, businessProfile, customerName, extr
   Rating: ${rating}/5
   Customer Name: ${customerName || "Not provided"}
   Extra Notes: ${extraNotes || "None"}
-  Constraints: 12-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, no emojis.`;
+  Constraints: 12-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, no emojis.
+  Output format: return only plain review sentence(s). Do not return React, JSX, HTML, JSON, markdown, labels, or code fences.`;
 }
 
-function canCallProvider() {
-  const isTemporaryKey = aiApiKey.length === 0 || aiApiKey.startsWith("TEMP_");
-  if (isTemporaryKey || aiProvider === "demo") {
+function canCallProvider(runtimeConfig) {
+  const runtimeApiKey = String(runtimeConfig?.apiKey || "");
+  const runtimeProvider = String(runtimeConfig?.provider || "");
+  const isTemporaryKey = runtimeApiKey.length === 0 || runtimeApiKey.startsWith("TEMP_");
+  if (isTemporaryKey || runtimeProvider === "demo") {
     return false;
   }
 
-  return ["openai", "groq"].includes(aiProvider);
+  return ["openai", "groq"].includes(runtimeProvider);
 }
 
 async function parseProviderError(response) {
@@ -139,20 +209,24 @@ async function parseProviderError(response) {
   }
 }
 
-async function tryProviderGeneration(prompt) {
-  if (!canCallProvider()) {
+async function tryProviderGeneration(prompt, runtimeConfig) {
+  if (!canCallProvider(runtimeConfig)) {
     return null;
   }
 
+  const runtimeProvider = runtimeConfig.provider;
+  const runtimeApiKey = runtimeConfig.apiKey;
+  const runtimeModel = runtimeConfig.model;
+
   const requestConfig =
-    aiProvider === "groq"
+    runtimeProvider === "groq"
       ? {
           endpoint: "https://api.groq.com/openai/v1/chat/completions",
-          model: aiModel || "llama-3.1-8b-instant",
+          model: runtimeModel || "llama-3.1-8b-instant",
         }
       : {
           endpoint: "https://api.openai.com/v1/chat/completions",
-          model: aiModel || "gpt-4o-mini",
+          model: runtimeModel || "gpt-4o-mini",
         };
 
   const controller = new AbortController();
@@ -166,7 +240,7 @@ async function tryProviderGeneration(prompt) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        Authorization: `Bearer ${aiApiKey}`,
+        Authorization: `Bearer ${runtimeApiKey}`,
       },
       signal: controller.signal,
       body: JSON.stringify({
@@ -187,20 +261,23 @@ async function tryProviderGeneration(prompt) {
 
     if (!response.ok) {
       const providerError = await parseProviderError(response);
-      throw new Error(`${aiProvider.toUpperCase()} request failed (${response.status}): ${providerError}`);
+      throw new Error(`${runtimeProvider.toUpperCase()} request failed (${response.status}): ${providerError}`);
     }
 
     const payload = await response.json();
     const text = payload?.choices?.[0]?.message?.content;
 
     if (typeof text === "string" && text.trim()) {
-      return text.trim();
+      const cleanedText = sanitizeGeneratedReview(text);
+      if (cleanedText) {
+        return cleanedText;
+      }
     }
 
-    throw new Error(`${aiProvider.toUpperCase()} response did not include review text.`);
+    throw new Error(`${runtimeProvider.toUpperCase()} response did not include review text.`);
   } catch (error) {
     if (error?.name === "AbortError") {
-      throw new Error(`${aiProvider.toUpperCase()} request timed out.`);
+      throw new Error(`${runtimeProvider.toUpperCase()} request timed out.`);
     }
 
     throw error;
@@ -226,13 +303,19 @@ export async function generateAiReviewSuggestion({
   });
 
   let fallbackReason = "";
+  let runtimeConfig = {
+    provider: envAiProvider,
+    apiKey: envAiApiKey,
+    model: envAiModel,
+  };
 
   try {
-    const providerReview = await tryProviderGeneration(prompt);
+    runtimeConfig = await resolveRuntimeAiConfig();
+    const providerReview = await tryProviderGeneration(prompt, runtimeConfig);
     if (providerReview) {
       return {
         text: providerReview,
-        provider: aiProvider,
+        provider: runtimeConfig.provider,
       };
     }
   } catch (error) {
@@ -242,7 +325,7 @@ export async function generateAiReviewSuggestion({
         : "AI provider is currently unavailable.";
   }
 
-  if (canCallProvider() && !fallbackReason) {
+  if (canCallProvider(runtimeConfig) && !fallbackReason) {
     fallbackReason = "AI provider did not return a review suggestion.";
   }
 

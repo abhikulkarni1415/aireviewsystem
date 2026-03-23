@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { saveContactMessage } from "../services/supportService";
 
 function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [contactForm, setContactForm] = useState({
+    inquiryType: "contact",
     name: "",
     email: "",
     subject: "",
@@ -17,9 +21,19 @@ function ContactPage() {
     }));
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setSubmitted(true);
+    setSubmitting(true);
+    setErrorMessage("");
+
+    try {
+      await saveContactMessage(contactForm);
+      setSubmitted(true);
+    } catch (error) {
+      setErrorMessage(error.message || "Unable to submit your message right now.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -43,6 +57,19 @@ function ContactPage() {
             <p>Thank you. Your message has been queued and we will contact you soon.</p>
           ) : (
             <form className="form-grid" onSubmit={handleSubmit}>
+              <label className="span-2">
+                Type
+                <select
+                  name="inquiryType"
+                  value={contactForm.inquiryType}
+                  onChange={handleChange}
+                  required
+                >
+                  <option value="contact">Contact</option>
+                  <option value="support">Support</option>
+                </select>
+              </label>
+
               <label>
                 Full Name
                 <input
@@ -87,9 +114,11 @@ function ContactPage() {
                 />
               </label>
 
+              {errorMessage && <p className="error-text span-2">{errorMessage}</p>}
+
               <div className="span-2 inline-actions">
-                <button type="submit" className="btn btn-primary">
-                  Submit
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  {submitting ? "Submitting..." : "Submit"}
                 </button>
               </div>
             </form>

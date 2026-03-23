@@ -584,6 +584,7 @@ button {
 }
 
 .form-grid input,
+.form-grid select,
 .form-grid textarea {
   border: 1px solid rgba(78, 93, 103, 0.33);
   border-radius: 10px;
@@ -593,6 +594,7 @@ button {
 }
 
 .form-grid input:focus,
+.form-grid select:focus,
 .form-grid textarea:focus {
   outline: 2px solid rgba(15, 109, 91, 0.28);
   border-color: transparent;
@@ -822,6 +824,35 @@ button {
   padding: 0.7rem;
   display: grid;
   gap: 0.25rem;
+}
+
+.admin-stats-grid {
+  margin-top: 0.8rem;
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-stat-tile {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.82);
+  padding: 0.8rem;
+}
+
+.admin-stat-tile h4 {
+  margin-top: 0.3rem;
+  font-size: 1.3rem;
+}
+
+.admin-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.admin-row {
+  grid-template-columns: 1fr auto;
 }
 
 .review-page-shell {
@@ -1057,7 +1088,8 @@ button {
 
   .dashboard-stats,
   .stat-grid,
-  .plan-grid {
+  .plan-grid,
+  .admin-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1103,7 +1135,9 @@ button {
   .mini-table-row,
   .dashboard-stats,
   .stat-grid,
-  .plan-grid {
+  .plan-grid,
+  .admin-stats-grid,
+  .admin-row {
     grid-template-columns: 1fr;
   }
 

@@ -7,8 +7,11 @@ import {
   getReviewLinkBySlug,
   getUserProfile,
   incrementReviewLinkClick,
-  saveReviewSubmission,
+  isReviewLinkExpired,
 } from "../services/profileService";
+
+const TEMP_GOOGLE_REVIEW_URL =
+  "https://search.google.com/local/writereview?placeid=ChIJN7bAVoGjxTsRIdxg9oYKieg";
 
 function resolveReviewPageError(error) {
   const message =
@@ -27,12 +30,21 @@ function resolveReviewPageError(error) {
   return `Unable to load this review link. ${message}`;
 }
 
+function formatDate(timestamp) {
+  if (!timestamp) {
+    return "-";
+  }
+
+  return new Date(timestamp).toLocaleString();
+}
+
 function ReviewCapturePage() {
   const { slug } = useParams();
 
   const [loadingPage, setLoadingPage] = useState(true);
   const [reviewLink, setReviewLink] = useState(null);
   const [ownerProfile, setOwnerProfile] = useState(null);
+  const [linkExpired, setLinkExpired] = useState(false);
 
   const [customerName] = useState("");
   const [rating, setRating] = useState(5);
@@ -41,7 +53,6 @@ function ReviewCapturePage() {
   const [copied, setCopied] = useState(false);
 
   const [generating, setGenerating] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
@@ -65,6 +76,7 @@ function ReviewCapturePage() {
 
         if (active) {
           setReviewLink(linkDetails);
+          setLinkExpired(isReviewLinkExpired(linkDetails));
         }
 
         try {
@@ -87,6 +99,7 @@ function ReviewCapturePage() {
         if (active) {
           setReviewLink(null);
           setOwnerProfile(null);
+          setLinkExpired(false);
           setErrorMessage(resolveReviewPageError(error));
         }
       } finally {
@@ -105,10 +118,10 @@ function ReviewCapturePage() {
 
   // Generate an initial suggestion once the page data is loaded.
   useEffect(() => {
-    if (!loadingPage && reviewLink && !reviewText) {
+    if (!loadingPage && reviewLink && !reviewText && !linkExpired) {
       void generateReview(rating);
     }
-  }, [loadingPage, reviewLink]);
+  }, [loadingPage, reviewLink, linkExpired]);
 
   const businessProfile = {
     businessName: ownerProfile?.businessName || reviewLink?.businessName || "Business",
@@ -168,26 +181,16 @@ function ReviewCapturePage() {
     }
   };
 
-  const handleSubmitReview = async () => {
+  const handleOpenGoogleReview = async () => {
     if (!reviewText.trim()) {
       setErrorMessage("Please add a review first.");
       return;
     }
 
-    setSubmitting(true);
     setErrorMessage("");
     setStatusMessage("");
 
     try {
-      // Save to database
-      await saveReviewSubmission({
-        slug,
-        ownerUid: reviewLink.ownerUid,
-        rating,
-        reviewText,
-        customerName,
-      });
-
       // Copy to clipboard
       try {
         if (navigator?.clipboard?.writeText) {
@@ -197,15 +200,13 @@ function ReviewCapturePage() {
         console.warn("Could not copy to clipboard");
       }
 
-      // Open Google Maps
-      window.open(reviewLink.googleMapsUrl, "_blank", "noopener,noreferrer");
+      const targetReviewUrl = reviewLink?.googleMapsUrl || TEMP_GOOGLE_REVIEW_URL;
+      window.open(targetReviewUrl, "_blank", "noopener,noreferrer");
       setStatusMessage(
-        "Review copied to clipboard. Google Maps opened in a new tab. Paste and submit there."
+        "Review copied. Google review page opened. Paste the copied review in the input box and submit."
       );
     } catch (error) {
-      setErrorMessage(error.message || "Could not save review.");
-    } finally {
-      setSubmitting(false);
+      setErrorMessage(error.message || "Could not open Google review page.");
     }
   };
 
@@ -227,6 +228,22 @@ function ReviewCapturePage() {
           <h2>Link not found</h2>
           <p>This review link may have been removed or is incorrect.</p>
           {errorMessage && <p className="error-text">{errorMessage}</p>}
+          <Link to="/" className="btn btn-outline">
+            <ArrowLeft size={16} />
+            Back to Home
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  if (linkExpired) {
+    return (
+      <section className="review-page-shell">
+        <div className="review-card">
+          <h2>Subscription Expired</h2>
+          <p>This QR review link is no longer active because the subscription period has ended.</p>
+          <p className="small-note">Expired at: {formatDate(reviewLink.subscriptionEndAt)}</p>
           <Link to="/" className="btn btn-outline">
             <ArrowLeft size={16} />
             Back to Home
@@ -274,13 +291,13 @@ function ReviewCapturePage() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Your Review</label>
+            <label className="form-label">Review Preview</label>
             <textarea
               value={reviewText}
               onChange={(e) => setReviewText(e.target.value)}
               rows={5}
               className="form-textarea"
-              placeholder="Your review will appear here"
+              placeholder="Final review preview will appear here"
             />
           </div>
 
@@ -320,16 +337,16 @@ function ReviewCapturePage() {
 
             <button
               className="btn btn-primary"
-              onClick={handleSubmitReview}
-              disabled={submitting || !reviewText.trim()}
+              onClick={handleOpenGoogleReview}
+              disabled={!reviewText.trim()}
             >
-              {submitting ? "Submitting..." : "Submit to Google Maps"}
+              Open Google Review
               <ExternalLink size={16} />
             </button>
           </div>
 
           <p className="form-info">
-            Your review will be copied to your clipboard & Google Maps will open. Paste it there to submit.
+            Your review will be copied to your clipboard and the Google review page will open. Click the comment box and paste.
           </p>
 
         </div>

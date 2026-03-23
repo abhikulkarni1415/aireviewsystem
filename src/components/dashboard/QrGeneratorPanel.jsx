@@ -10,7 +10,7 @@ function formatDate(timestamp) {
   return new Date(timestamp).toLocaleString();
 }
 
-function QrGeneratorPanel({ profile, links, onCreateLink, creating }) {
+function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscriptionSummary }) {
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [feedbackMessage, setFeedbackMessage] = useState("");
 
@@ -52,6 +52,16 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating }) {
         </div>
       </div>
 
+      {subscriptionSummary ? (
+        <p className="small-note">
+          Plan: {subscriptionSummary.planId || "Active"} | Valid till: {formatDate(subscriptionSummary.subscriptionEndAt)} | Remaining: {subscriptionSummary.remainingLabel}
+        </p>
+      ) : (
+        <p className="error-text">
+          No active subscription found. Purchase a plan to create and use QR links.
+        </p>
+      )}
+
       <form className="form-grid" onSubmit={handleCreateLink}>
         <label className="span-2">
           Google Maps Store URL
@@ -66,7 +76,11 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating }) {
         </label>
 
         <div className="span-2 inline-actions">
-          <button type="submit" className="btn btn-primary" disabled={creating}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={creating || !subscriptionSummary}
+          >
             <QrCode size={16} />
             {creating ? "Generating..." : "Create Review QR"}
           </button>

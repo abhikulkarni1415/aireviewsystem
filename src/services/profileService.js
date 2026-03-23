@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  deleteDoc,
   getDoc,
   getDocs,
   increment,
@@ -122,6 +123,11 @@ export async function getUserProfile(uid) {
 export async function createReviewLink(payload) {
   requireFirebase();
 
+  const subscriptionEndAt = Number(payload.subscriptionEndAt || 0);
+  if (!subscriptionEndAt || subscriptionEndAt <= Date.now()) {
+    throw new Error("Your subscription has expired. Renew a plan to create or use QR links.");
+  }
+
   const slug = buildReviewSlug(payload.businessName);
   const reviewLink = {
     slug,
@@ -131,6 +137,10 @@ export async function createReviewLink(payload) {
     businessDescription: payload.businessDescription || "",
     googleMapsUrl: payload.googleMapsUrl,
     productList: parseProductList(payload.productList),
+    planId: String(payload.planId || ""),
+    durationMonths: Number(payload.durationMonths || 0),
+    subscriptionStartAt: Number(payload.subscriptionStartAt || 0),
+    subscriptionEndAt,
     createdAt: Date.now(),
     clicks: 0,
   };
@@ -161,6 +171,15 @@ export async function getReviewLinkBySlug(slug) {
   } catch (error) {
     throw normalizeFirestoreError(error, "Unable to fetch review link from Firebase.");
   }
+}
+
+export function isReviewLinkExpired(reviewLink) {
+  const expiresAt = Number(reviewLink?.subscriptionEndAt || 0);
+  if (!expiresAt) {
+    return false;
+  }
+
+  return expiresAt <= Date.now();
 }
 
 export async function incrementReviewLinkClick(slug) {
@@ -200,6 +219,20 @@ export async function getReviewLinksByOwner(ownerUid) {
     return firebaseLinks;
   } catch (error) {
     throw normalizeFirestoreError(error, "Unable to fetch review links from Firebase.");
+  }
+}
+
+export async function deleteReviewLink(slug) {
+  requireFirebase();
+
+  if (!slug) {
+    return;
+  }
+
+  try {
+    await deleteDoc(doc(db, "reviewLinks", slug));
+  } catch (error) {
+    throw normalizeFirestoreError(error, "Unable to delete review link from Firebase.");
   }
 }
 

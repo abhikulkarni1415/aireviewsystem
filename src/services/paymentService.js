@@ -33,19 +33,96 @@ function normalizeFirestoreError(error, fallbackMessage) {
   return new Error(fallbackMessage);
 }
 
-export async function startTemporaryCheckout({ ownerUid, planId, amountInr }) {
+function addMonths(timestamp, monthCount) {
+  const nextDate = new Date(Number(timestamp) || Date.now());
+  nextDate.setMonth(nextDate.getMonth() + Number(monthCount || 0));
+  return nextDate.getTime();
+}
+
+function normalizeDurationMonths(durationMonths) {
+  const parsedMonths = Number(durationMonths);
+  if (!Number.isFinite(parsedMonths) || parsedMonths <= 0) {
+    return 1;
+  }
+
+  return Math.max(1, Math.round(parsedMonths));
+}
+
+export function buildSubscriptionWindow({ durationMonths, startAt = Date.now() }) {
+  const safeMonths = normalizeDurationMonths(durationMonths);
+  const startedAt = Number(startAt) || Date.now();
+  const endsAt = addMonths(startedAt, safeMonths);
+
+  return {
+    durationMonths: safeMonths,
+    subscriptionStartAt: startedAt,
+    subscriptionEndAt: endsAt,
+  };
+}
+
+export function getRemainingDurationLabel(subscriptionEndAt) {
+  const remainingMs = Number(subscriptionEndAt || 0) - Date.now();
+  if (remainingMs <= 0) {
+    return "Expired";
+  }
+
+  const totalHours = Math.floor(remainingMs / (1000 * 60 * 60));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+
+  if (days > 0) {
+    return `${days}d ${hours}h`;
+  }
+
+  return `${Math.max(hours, 1)}h`;
+}
+
+export function getActiveSubscriptionFromPayments(paymentList) {
+  const sortedPayments = Array.isArray(paymentList)
+    ? [...paymentList].sort((firstItem, secondItem) =>
+        Number(secondItem.subscriptionEndAt || 0) - Number(firstItem.subscriptionEndAt || 0)
+      )
+    : [];
+
+  const now = Date.now();
+  const activePayment = sortedPayments.find((paymentItem) => {
+    if (paymentItem.status && paymentItem.status !== "success") {
+      return false;
+    }
+
+    return Number(paymentItem.subscriptionEndAt || 0) > now;
+  });
+
+  if (!activePayment) {
+    return null;
+  }
+
+  return {
+    planId: activePayment.planId,
+    durationMonths: Number(activePayment.durationMonths || 0),
+    subscriptionStartAt: Number(activePayment.subscriptionStartAt || 0),
+    subscriptionEndAt: Number(activePayment.subscriptionEndAt || 0),
+    paymentId: activePayment.id,
+  };
+}
+
+export async function startTemporaryCheckout({ ownerUid, planId, amountInr, durationMonths }) {
   requireFirebase();
+
+  const subscriptionWindow = buildSubscriptionWindow({ durationMonths });
 
   const transaction = {
     id: createLocalId("txn"),
     ownerUid,
     planId,
     amountInr,
-    status: "pending",
+    durationMonths: subscriptionWindow.durationMonths,
+    subscriptionStartAt: subscriptionWindow.subscriptionStartAt,
+    subscriptionEndAt: subscriptionWindow.subscriptionEndAt,
+    status: "success",
     gatewayType: isGatewayConfigured() ? "configured-placeholder" : "demo-placeholder",
     createdAt: Date.now(),
-    message:
-      "Temporary checkout created. Replace this with Razorpay, Stripe, PayU, or your preferred provider.",
+    message: "Temporary checkout created and subscription activated.",
   };
 
   try {
