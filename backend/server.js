@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import aiRoutes from "./routes/aiRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 // ---------------------------------------------------------------------------
 // Firebase Admin SDK initialisation
@@ -80,6 +81,7 @@ app.use(
 // ---------------------------------------------------------------------------
 app.use("/api/ai", aiRoutes);
 app.use("/api/payment", paymentRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", timestamp: Date.now() });

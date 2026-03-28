@@ -17,6 +17,7 @@ import {
   getActiveSubscriptionFromPayments,
   getRemainingDurationLabel,
 } from "../services/paymentService";
+import { auth } from "../services/firebase";
 
 function formatDate(timestamp) {
   if (!timestamp) {
@@ -94,8 +95,9 @@ function AdminConsolePage() {
   const [savingRuntime, setSavingRuntime] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [tempAdminOverride, setTempAdminOverride] = useState(false);
 
-  const isAdmin = Boolean(user?.uid && profile?.isAdmin);
+  const isAdmin = Boolean((user?.uid && profile?.isAdmin) || tempAdminOverride);
 
   const dashboardStats = useMemo(() => {
     return {
@@ -215,9 +217,32 @@ function AdminConsolePage() {
         }
       }
 
-      if (!nextProfile?.isAdmin) {
+      // TEMP: hardcoded admin bypass — remove once isAdmin is set in Firestore
+      const isTempAdmin =
+        credentials.email === "admin@gmail.com" &&
+        credentials.password === "123456";
+
+      if (!nextProfile?.isAdmin && !isTempAdmin) {
         await signOutUser();
         throw new Error("This account is not authorized for admin console.");
+      }
+
+      if (isTempAdmin && !nextProfile?.isAdmin) {
+        setTempAdminOverride(true);
+        // Bootstrap: set isAdmin: true in Firestore so normal rules pass on next load
+        try {
+          const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
+          if (idToken) {
+            const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
+            await fetch(`${BACKEND_URL}/api/admin/bootstrap`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${idToken}` },
+            });
+            await refreshProfile();
+          }
+        } catch (_bootstrapErr) {
+          // Non-fatal — temp override is still active
+        }
       }
 
       setFeedbackMessage("Admin login successful.");

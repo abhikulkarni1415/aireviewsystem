@@ -1,7 +1,31 @@
+import { Eye, EyeOff, Lock, Mail, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { isFirebaseEnabled } from "../services/firebase";
+
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 488 512" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M488 261.8c0-16.6-1.5-32.6-4.2-48H249v91.1h134.5c-5.8 31.3-23.4 57.8-49.9 75.6v62.8h80.7C459.4 399.4 488 336 488 261.8z"
+      />
+      <path
+        fill="#34A853"
+        d="M249 512c67.5 0 124.2-22.4 165.6-60.7l-80.7-62.8c-22.4 15-51 24-84.9 24-65.3 0-120.6-44.1-140.4-103.3H25.1v64.7C66.3 456.8 151.5 512 249 512z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M108.6 308.8c-5-15-7.9-31-7.9-47.8s2.9-32.8 7.9-47.8v-64.7H25.1C9.1 182.5 0 214.2 0 248s9.1 65.5 25.1 89.5l83.5-28.7z"
+      />
+      <path
+        fill="#EA4335"
+        d="M249 98.3c36.8 0 69.9 12.7 95.9 37.5l71.9-71.9C376.1 24.4 319.4 0 249 0 151.5 0 66.3 55.2 25.1 135.5l83.5 64.7C128.4 141.1 183.7 98.3 249 98.3z"
+      />
+    </svg>
+  );
+}
 
 const defaultFormValues = {
   fullName: "",
@@ -50,6 +74,7 @@ function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     user,
@@ -245,19 +270,20 @@ function AuthPage() {
 
   const renderBusinessFields = () => (
     <>
-      <label>
-        Full Name
+      <div className="auth-input-wrap">
+        <span className="auth-input-icon"><Mail size={16} /></span>
         <input
           type="text"
           name="fullName"
           value={formValues.fullName}
           onChange={handleChange}
+          placeholder="Full name"
           required={isSignupMode}
         />
-      </label>
+      </div>
 
-      <label>
-        Phone Number
+      <div className="auth-input-wrap">
+        <span className="auth-input-icon"><Phone size={16} /></span>
         <input
           type="tel"
           name="phoneNumber"
@@ -266,121 +292,128 @@ function AuthPage() {
           placeholder="+919876543210"
           required={isSignupMode}
         />
-      </label>
+      </div>
 
-      <label>
-        Email
+      <div className="auth-input-wrap">
+        <span className="auth-input-icon"><Mail size={16} /></span>
         <input
           type="email"
           name="email"
           value={formValues.email}
           onChange={handleChange}
+          placeholder="Email address"
           required={isSignupMode}
         />
-      </label>
+      </div>
 
-      <label>
-        Business Name
-        <input
-          type="text"
-          name="businessName"
-          value={formValues.businessName}
-          onChange={handleChange}
-          required={isSignupMode}
-        />
-      </label>
+      <input
+        className="auth-plain-input"
+        type="text"
+        name="businessName"
+        value={formValues.businessName}
+        onChange={handleChange}
+        placeholder="Business name"
+        required={isSignupMode}
+      />
 
-      <label className="span-2">
-        Business Description
-        <textarea
-          name="businessDescription"
-          value={formValues.businessDescription}
-          onChange={handleChange}
-          rows={3}
-          required={isSignupMode}
-        />
-      </label>
+      <textarea
+        className="auth-plain-input"
+        name="businessDescription"
+        value={formValues.businessDescription}
+        onChange={handleChange}
+        placeholder="Business description"
+        rows={2}
+        required={isSignupMode}
+      />
 
-      <label>
-        Business Location
-        <input
-          type="text"
-          name="businessLocation"
-          value={formValues.businessLocation}
-          onChange={handleChange}
-          required={isSignupMode}
-        />
-      </label>
+      <input
+        className="auth-plain-input"
+        type="text"
+        name="businessLocation"
+        value={formValues.businessLocation}
+        onChange={handleChange}
+        placeholder="Business location"
+        required={isSignupMode}
+      />
 
-      <label>
-        Product List
-        <input
-          type="text"
-          name="productList"
-          value={formValues.productList}
-          onChange={handleChange}
-          placeholder="Pizza, Pasta, Beverages"
-          required={isSignupMode}
-        />
-      </label>
+      <input
+        className="auth-plain-input"
+        type="text"
+        name="productList"
+        value={formValues.productList}
+        onChange={handleChange}
+        placeholder="Products (e.g. Pizza, Pasta)"
+        required={isSignupMode}
+      />
     </>
   );
 
   return (
-    <section className="container page-block auth-layout">
-      <article className="auth-side-card">
-        <p className="kicker">Secure Business Access</p>
-        <h1>Login or signup for your AI review dashboard</h1>
-        <p>
-          Create your account with email, phone OTP, or Google signin. Every account gets its
-          own dashboard, profile, QR links, and review workflow.
-        </p>
+    <section className="auth-page-shell">
+      <div className="auth-card">
+        {/* ── Brand header ── */}
+        <div className="auth-card-header">
+          <div className="auth-brand-badge">V</div>
+          <div>
+            <h2 className="auth-card-title">
+              {isSignupMode ? "Create your account" : "Welcome back"}
+            </h2>
+            <p className="auth-card-sub">
+              {isSignupMode
+                ? "Join VibeCheck and start collecting AI-powered reviews"
+                : "Sign in to your AI review dashboard"}
+            </p>
+          </div>
+        </div>
+
         {!isFirebaseEnabled && (
-          <p className="small-note">
-            Firebase is required for login/signup and data storage. Add valid VITE_FIREBASE_*
-            values in .env.
+          <p className="auth-demo-note">
+            Running in demo mode — Firebase keys not set. Auth will be simulated.
           </p>
         )}
-      </article>
 
-      <article className="auth-form-card">
-        <div className="toggle-row">
+        {/* ── Login / Signup tabs ── */}
+        <div className="auth-tabs">
           <button
             type="button"
-            className={isSignupMode ? "toggle-btn" : "toggle-btn active"}
+            className={!isSignupMode ? "auth-tab active" : "auth-tab"}
             onClick={() => setMode("login")}
           >
-            Login
+            Sign In
           </button>
           <button
             type="button"
-            className={isSignupMode ? "toggle-btn active" : "toggle-btn"}
+            className={isSignupMode ? "auth-tab active" : "auth-tab"}
             onClick={() => setMode("signup")}
           >
-            Signup
+            Sign Up
           </button>
         </div>
 
-        <div className="auth-method-row">
+        {/* ── Method selector ── */}
+        <div className="auth-method-pills">
           <button
             type="button"
-            className={authMethod === "email" ? "method-chip active" : "method-chip"}
+            className={authMethod === "email" ? "auth-method-pill active" : "auth-method-pill"}
             onClick={() => setAuthMethod("email")}
           >
+            <Mail size={15} />
             Email
           </button>
           <button
             type="button"
-            className={authMethod === "phone" ? "method-chip active" : "method-chip"}
+            className={authMethod === "phone" ? "auth-method-pill active" : "auth-method-pill"}
             onClick={() => setAuthMethod("phone")}
           >
+            <Phone size={15} />
             Phone
           </button>
           <button
             type="button"
-            className={authMethod === "google" ? "method-chip active" : "method-chip"}
+            className={authMethod === "google" ? "auth-method-pill active" : "auth-method-pill"}
             onClick={() => setAuthMethod("google")}
           >
+            <GoogleLogo />
             Google
           </button>
         </div>
@@ -388,68 +421,83 @@ function AuthPage() {
         {errorMessage && <p className="error-text">{errorMessage}</p>}
         {successMessage && <p className="success-text">{successMessage}</p>}
 
+        {/* ── Email form ── */}
         {authMethod === "email" && (
-          <form className="form-grid" onSubmit={handleEmailAuth}>
+          <form className="auth-form" onSubmit={handleEmailAuth}>
             {isSignupMode && renderBusinessFields()}
 
             {!isSignupMode && (
               <>
-                <label>
-                  Email
+                <div className="auth-input-wrap">
+                  <span className="auth-input-icon"><Mail size={16} /></span>
                   <input
                     type="email"
                     name="email"
                     value={formValues.email}
                     onChange={handleChange}
+                    placeholder="Email address"
                     required
                   />
-                </label>
+                </div>
 
-                <label>
-                  Password
+                <div className="auth-input-wrap">
+                  <span className="auth-input-icon"><Lock size={16} /></span>
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     name="password"
                     value={formValues.password}
                     onChange={handleChange}
+                    placeholder="Password"
                     required
                   />
-                </label>
+                  <button
+                    type="button"
+                    className="auth-eye-btn"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </>
             )}
 
             {isSignupMode && (
-              <label className="span-2">
-                Password
+              <div className="auth-input-wrap">
+                <span className="auth-input-icon"><Lock size={16} /></span>
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   name="password"
                   value={formValues.password}
                   onChange={handleChange}
+                  placeholder="Password"
                   required
                 />
-              </label>
+                <button
+                  type="button"
+                  className="auth-eye-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             )}
 
-            <div className="span-2 inline-actions">
-              <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting
-                  ? "Please wait..."
-                  : isSignupMode
-                    ? "Create Account"
-                    : "Login with Email"}
-              </button>
-            </div>
+            <button type="submit" className="btn btn-primary auth-submit-btn" disabled={submitting}>
+              {submitting ? "Please wait..." : isSignupMode ? "Create Account" : "Sign In"}
+            </button>
           </form>
         )}
 
+        {/* ── Phone / OTP form ── */}
         {authMethod === "phone" && (
-          <div className="form-grid">
+          <div className="auth-form">
             {isSignupMode && renderBusinessFields()}
 
             {!isSignupMode && (
-              <label className="span-2">
-                Phone Number
+              <div className="auth-input-wrap">
+                <span className="auth-input-icon"><Phone size={16} /></span>
                 <input
                   type="tel"
                   name="phoneNumber"
@@ -458,87 +506,84 @@ function AuthPage() {
                   placeholder="+919876543210"
                   required
                 />
-              </label>
+              </div>
             )}
 
-            <p className="span-2 small-note">
-              Use international format (E.164), for example: +919876543210
-            </p>
+            <p className="auth-hint">International format required, e.g. +919876543210</p>
 
-            <div className="span-2 inline-actions">
+            {!otpSent ? (
               <button
                 type="button"
-                className="btn btn-outline"
+                className="btn btn-primary auth-submit-btn"
                 onClick={handleSendOtp}
                 disabled={submitting}
               >
-                {submitting ? "Sending..." : "Send OTP"}
+                {submitting ? "Sending OTP..." : "Send OTP"}
               </button>
-            </div>
-
-            {otpSent && (
+            ) : (
               <>
-                <label className="span-2">
-                  OTP Code
+                <div className="auth-input-wrap">
+                  <span className="auth-input-icon"><Lock size={16} /></span>
                   <input
                     type="text"
                     name="otpCode"
                     value={otpCode}
                     onChange={(event) => setOtpCode(event.target.value)}
-                    placeholder="Enter OTP"
+                    placeholder="Enter OTP code"
                     required
                   />
-                </label>
-
-                <div className="span-2 inline-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleVerifyOtp}
-                    disabled={submitting}
-                  >
-                    {submitting ? "Verifying..." : "Verify OTP"}
-                  </button>
                 </div>
+                <button
+                  type="button"
+                  className="btn btn-primary auth-submit-btn"
+                  onClick={handleVerifyOtp}
+                  disabled={submitting}
+                >
+                  {submitting ? "Verifying..." : "Verify OTP"}
+                </button>
               </>
             )}
 
             {!isFirebaseEnabled && debugOtpCode && (
-              <p className="span-2 small-note">Demo OTP is: {debugOtpCode}</p>
+              <p className="auth-hint">Demo OTP: <strong>{debugOtpCode}</strong></p>
             )}
           </div>
         )}
 
+        {/* ── Google ── */}
         {authMethod === "google" && (
-          <div className="form-grid">
+          <div className="auth-form">
             {isSignupMode && renderBusinessFields()}
 
-            <div className="span-2 inline-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={submitting}
-                onClick={handleGoogleAuth}
-              >
-                {submitting
-                  ? "Please wait..."
-                  : isSignupMode
-                    ? "Signup with Google"
-                    : "Login with Google"}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="auth-google-btn"
+              disabled={submitting}
+              onClick={handleGoogleAuth}
+            >
+              <GoogleLogo />
+              {submitting
+                ? "Please wait..."
+                : isSignupMode
+                  ? "Sign up with Google"
+                  : "Continue with Google"}
+            </button>
           </div>
         )}
 
         <div id="recaptcha-container" />
 
-        <p className="small-note">
-          {isSignupMode ? "Already have an account?" : "Need an account?"} {" "}
-          <Link to={isSignupMode ? "/auth?mode=login" : "/auth?mode=signup"}>
-            {isSignupMode ? "Login here" : "Create one now"}
+        {/* ── Footer swap ── */}
+        <p className="auth-footer-note">
+          {isSignupMode ? "Already have an account?" : "Don't have an account?"}{" "}
+          <Link
+            to={isSignupMode ? "/auth?mode=login" : "/auth?mode=signup"}
+            className="auth-footer-link"
+          >
+            {isSignupMode ? "Sign in" : "Sign up"}
           </Link>
         </p>
-      </article>
+      </div>
     </section>
   );
 }
