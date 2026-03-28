@@ -66,6 +66,7 @@ copy .env.example .env
 - `VITE_AI_PROVIDER`
 - `VITE_AI_API_KEY`
 - `VITE_PAYMENT_GATEWAY_KEY`
+- `VITE_GOOGLE_MAPS_API_KEY` (required for auto Place ID lookup when URL does not already include Place ID)
 
 4. Start development server:
 
@@ -86,6 +87,8 @@ npm run build
 - Firestore rules should include admin checks using `users/{uid}.isAdmin == true` for admin console operations.
 - If your network/proxy blocks Firestore streaming transport, set `VITE_FIRESTORE_FORCE_LONG_POLLING=true`.
 - Google Maps review submission is intentionally manual due platform policy limits. The app stores and copies the review draft, then opens Google Maps.
+- QR link creation now resolves Google Place ID and stores canonical Google review URL format: `https://search.google.com/local/writereview?placeid=...`.
+- For best results, paste Google Maps business share link from: Google Maps -> open your business -> Share -> Copy link.
 - Payment flow is temporary and designed for easy replacement with Razorpay/Stripe/PayU later.
 - Runtime API key updates are stored in Firestore `appSettings/runtime` and read by the client at runtime.
 

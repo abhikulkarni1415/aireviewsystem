@@ -43,7 +43,6 @@ export async function getRuntimeSettings() {
       return {
         aiProvider: "",
         aiModel: "",
-        aiApiKey: "",
       };
     }
 
@@ -51,7 +50,6 @@ export async function getRuntimeSettings() {
     return {
       aiProvider: String(data.aiProvider || ""),
       aiModel: String(data.aiModel || ""),
-      aiApiKey: String(data.aiApiKey || ""),
       updatedAt: Number(data.updatedAt || 0),
       updatedBy: String(data.updatedBy || ""),
     };
@@ -60,13 +58,12 @@ export async function getRuntimeSettings() {
   }
 }
 
-export async function saveRuntimeSettings({ aiProvider, aiModel, aiApiKey, updatedBy }) {
+export async function saveRuntimeSettings({ aiProvider, aiModel, updatedBy }) {
   requireFirebase();
 
   const nextSettings = {
     aiProvider: String(aiProvider || "").trim().toLowerCase(),
     aiModel: String(aiModel || "").trim(),
-    aiApiKey: String(aiApiKey || "").trim(),
     updatedAt: Date.now(),
     updatedBy: String(updatedBy || ""),
   };

@@ -1,5 +1,5 @@
-import { Copy, ExternalLink, QrCode } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Copy, Download, ExternalLink, QrCode } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 function formatDate(timestamp) {
@@ -13,8 +13,12 @@ function formatDate(timestamp) {
 function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscriptionSummary }) {
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [feedbackMessage, setFeedbackMessage] = useState("");
+  const qrBlockRef = useRef(null);
 
   const latestLink = useMemo(() => links[0] || null, [links]);
+  const qrBusinessName =
+    String(profile?.businessName || latestLink?.businessName || "Business Name").trim() ||
+    "Business Name";
 
   const handleCreateLink = async (event) => {
     event.preventDefault();
@@ -41,6 +45,90 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
     }
 
     setFeedbackMessage("Copy is not supported in this browser.");
+  };
+
+  const downloadQrCode = async () => {
+    const svgNode = qrBlockRef.current?.querySelector("svg");
+    if (!svgNode || !latestLink?.slug) {
+      setFeedbackMessage("QR code is not ready yet.");
+      return;
+    }
+
+    try {
+      const serializer = new XMLSerializer();
+      const serializedSvg = serializer.serializeToString(svgNode);
+      const svgBlob = new Blob([serializedSvg], {
+        type: "image/svg+xml;charset=utf-8",
+      });
+      const blobUrl = URL.createObjectURL(svgBlob);
+
+      const image = new Image();
+      image.onload = () => {
+        const padding = 20;
+        const topContentHeight = 110;
+        const qrTopGap = 20;
+        const businessNameHeight = 48;
+        const headingLine1 = "VibeCheck";
+        const headingLine2 = "Create AI Generate Review System";
+        const headingLine3 = "VibeCheck.in";
+        const safeBusinessName = qrBusinessName.slice(0, 48);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(460, image.width + padding * 2);
+        canvas.height = topContentHeight + qrTopGap + image.height + businessNameHeight + padding;
+
+        const context = canvas.getContext("2d");
+        if (!context) {
+          URL.revokeObjectURL(blobUrl);
+          setFeedbackMessage("Unable to prepare QR download.");
+          return;
+        }
+
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+
+        context.fillStyle = "#0f6d5b";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+
+  context.font = "700 36px 'Fraunces', serif";
+  context.fillText(headingLine1, canvas.width / 2, 34);
+
+  context.font = "600 18px 'Space Grotesk', sans-serif";
+  context.fillStyle = "#1d2327";
+  context.fillText(headingLine2, canvas.width / 2, 64);
+
+  context.font = "600 16px 'Space Grotesk', sans-serif";
+  context.fillStyle = "#4e5d67";
+  context.fillText(headingLine3, canvas.width / 2, 90);
+
+  const qrX = Math.round((canvas.width - image.width) / 2);
+  const qrY = topContentHeight + qrTopGap;
+  context.drawImage(image, qrX, qrY);
+
+  context.font = "700 22px 'Space Grotesk', sans-serif";
+  context.fillStyle = "#0f6d5b";
+  context.fillText(safeBusinessName, canvas.width / 2, qrY + image.height + 28);
+
+        const downloadUrl = canvas.toDataURL("image/png");
+        const anchor = document.createElement("a");
+        anchor.href = downloadUrl;
+        anchor.download = `${latestLink.slug}-vibecheck-qr.png`;
+        anchor.click();
+
+        URL.revokeObjectURL(blobUrl);
+        setFeedbackMessage("QR code downloaded.");
+      };
+
+      image.onerror = () => {
+        URL.revokeObjectURL(blobUrl);
+        setFeedbackMessage("Unable to render QR image for download.");
+      };
+
+      image.src = blobUrl;
+    } catch (error) {
+      setFeedbackMessage("QR download failed. Please try again.");
+    }
   };
 
   return (
@@ -91,8 +179,13 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
 
       {latestLink && (
         <section className="qr-highlight">
-          <div className="qr-block">
+          <div className="qr-block" ref={qrBlockRef}>
+            <p className="qr-title">VibeCheck</p>
+            <p className="qr-tagline">Create AI Generate Review System</p>
+            <p className="qr-domain">VibeCheck.in</p>
+            <div className="qr-gap" />
             <QRCodeSVG value={`${window.location.origin}/r/${latestLink.slug}`} size={160} />
+            <p className="qr-business-name">{qrBusinessName}</p>
           </div>
 
           <div className="qr-details">
@@ -107,6 +200,14 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
               >
                 <Copy size={14} />
                 Copy Link
+              </button>
+              <button
+                type="button"
+                className="btn btn-small btn-outline"
+                onClick={downloadQrCode}
+              >
+                <Download size={14} />
+                Download QR
               </button>
               <a
                 className="btn btn-small btn-ghost"

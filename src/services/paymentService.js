@@ -1,22 +1,9 @@
-import { collection, doc, getDocs, query, setDoc, where } from "firebase/firestore";
-import { db, isFirebaseEnabled } from "./firebase";
-import { createLocalId } from "./storageService";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { db, isFirebaseEnabled, auth } from "./firebase";
 
-const paymentGatewayKey = String(import.meta.env.VITE_PAYMENT_GATEWAY_KEY || "");
-
-function isGatewayConfigured() {
-  return paymentGatewayKey.length > 0 && !paymentGatewayKey.startsWith("TEMP_");
-}
-
-function requireFirebase() {
-  if (isFirebaseEnabled && db) {
-    return;
-  }
-
-  throw new Error(
-    "Firebase is not configured. Please set valid VITE_FIREBASE_* values in .env."
-  );
-}
+// Payment gateway key is intentionally NOT stored here.
+// Checkout is processed server-side via /api/payment/checkout.
+const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
 
 function normalizeFirestoreError(error, fallbackMessage) {
   const errorCode = typeof error?.code === "string" ? error.code : "";
@@ -107,34 +94,94 @@ export function getActiveSubscriptionFromPayments(paymentList) {
 }
 
 export async function startTemporaryCheckout({ ownerUid, planId, amountInr, durationMonths }) {
-  requireFirebase();
+  // Prefer backend checkout (keeps payment gateway key server-side).
+  try {
+    const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
 
-  const subscriptionWindow = buildSubscriptionWindow({ durationMonths });
+    if (idToken) {
+      const response = await fetch(`${BACKEND_URL}/api/payment/checkout`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ ownerUid, planId, amountInr, durationMonths }),
+      });
 
+      if (response.ok) {
+        const data = await response.json();
+        if (data?.transaction) return data.transaction;
+      }
+
+      if (response.status >= 400 && response.status < 500) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err?.error || "Checkout request rejected.");
+      }
+    }
+  } catch (error) {
+    // Re-throw client errors (4xx) — no fallback for auth/validation failures.
+    if (
+      error.message &&
+      !error.message.includes("fetch") &&
+      !error.message.includes("network") &&
+      !error.message.includes("unreachable")
+    ) {
+      throw error;
+    }
+  }
+
+  // Fallback: write directly to Firestore when backend is unreachable (dev / demo mode).
+  if (!isFirebaseEnabled || !db) {
+    throw new Error(
+      "Firebase is not configured. Please set valid VITE_FIREBASE_* values in .env."
+    );
+  }
+
+  const { doc, setDoc } = await import("firebase/firestore");
+  const { createLocalId } = await import("./storageService");
+
+  function addMonthsFallback(timestamp, monthCount) {
+    const d = new Date(Number(timestamp) || Date.now());
+    d.setMonth(d.getMonth() + Number(monthCount || 0));
+    return d.getTime();
+  }
+
+  function normalizeDurationMonthsFallback(durationMonths) {
+    const parsed = Number(durationMonths);
+    if (!Number.isFinite(parsed) || parsed <= 0) return 1;
+    return Math.max(1, Math.round(parsed));
+  }
+
+  const safeMonths = normalizeDurationMonthsFallback(durationMonths);
+  const startedAt = Date.now();
   const transaction = {
     id: createLocalId("txn"),
     ownerUid,
     planId,
     amountInr,
-    durationMonths: subscriptionWindow.durationMonths,
-    subscriptionStartAt: subscriptionWindow.subscriptionStartAt,
-    subscriptionEndAt: subscriptionWindow.subscriptionEndAt,
+    durationMonths: safeMonths,
+    subscriptionStartAt: startedAt,
+    subscriptionEndAt: addMonthsFallback(startedAt, safeMonths),
     status: "success",
-    gatewayType: isGatewayConfigured() ? "configured-placeholder" : "demo-placeholder",
+    gatewayType: "demo-placeholder",
     createdAt: Date.now(),
-    message: "Temporary checkout created and subscription activated.",
+    message: "Demo checkout (backend unreachable).",
   };
 
   try {
     await setDoc(doc(db, "payments", transaction.id), transaction);
     return transaction;
   } catch (error) {
-    throw normalizeFirestoreError(error, "Unable to save payment transaction in Firebase.");
+    throw normalizeFirestoreError(error, "Unable to save payment transaction.");
   }
 }
 
 export async function listOwnerPayments(ownerUid) {
-  requireFirebase();
+  if (!isFirebaseEnabled || !db) {
+    throw new Error(
+      "Firebase is not configured. Please set valid VITE_FIREBASE_* values in .env."
+    );
+  }
 
   if (!ownerUid) {
     return [];

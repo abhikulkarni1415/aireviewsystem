@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "backend": "cd backend && node server.js",
+    "backend:dev": "cd backend && node --watch server.js",
+    "backend:install": "cd backend && npm install"
   },
   "dependencies": {
     "firebase": "^10.12.2",

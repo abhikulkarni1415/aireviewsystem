@@ -1,63 +1,10 @@
-import { doc, getDoc } from "firebase/firestore";
-import { db, isFirebaseEnabled } from "./firebase";
-
-const rawAiProvider = String(import.meta.env.VITE_AI_PROVIDER || "demo")
-  .toLowerCase()
-  .trim();
-const envAiProvider = rawAiProvider === "gorq" ? "groq" : rawAiProvider;
-const envAiApiKey = String(import.meta.env.VITE_AI_API_KEY || "");
-const envAiModel = String(import.meta.env.VITE_AI_MODEL || "").trim();
-
-let runtimeConfigCache = null;
-let runtimeConfigFetchedAt = 0;
-const runtimeConfigTtlMs = 45 * 1000;
-
-function normalizeRuntimeProvider(providerValue) {
-  const normalized = String(providerValue || "").trim().toLowerCase();
-  if (!normalized) {
-    return envAiProvider;
-  }
-
-  return normalized === "gorq" ? "groq" : normalized;
-}
-
-async function resolveRuntimeAiConfig() {
-  const now = Date.now();
-  if (runtimeConfigCache && now - runtimeConfigFetchedAt < runtimeConfigTtlMs) {
-    return runtimeConfigCache;
-  }
-
-  const fallbackConfig = {
-    provider: envAiProvider,
-    apiKey: envAiApiKey,
-    model: envAiModel,
-  };
-
-  if (!isFirebaseEnabled || !db) {
-    runtimeConfigCache = fallbackConfig;
-    runtimeConfigFetchedAt = now;
-    return fallbackConfig;
-  }
-
-  try {
-    const snapshot = await getDoc(doc(db, "appSettings", "runtime"));
-    const settingData = snapshot.exists() ? snapshot.data() : null;
-
-    const nextConfig = {
-      provider: normalizeRuntimeProvider(settingData?.aiProvider),
-      apiKey: String(settingData?.aiApiKey || envAiApiKey || ""),
-      model: String(settingData?.aiModel || envAiModel || "").trim(),
-    };
-
-    runtimeConfigCache = nextConfig;
-    runtimeConfigFetchedAt = now;
-    return nextConfig;
-  } catch (error) {
-    runtimeConfigCache = fallbackConfig;
-    runtimeConfigFetchedAt = now;
-    return fallbackConfig;
-  }
-}
+/**
+ * AI review generation is proxied through the backend server so that the
+ * AI API key is never exposed to the browser.
+ * In development the Vite proxy forwards /api requests to localhost:3001.
+ * In production set VITE_BACKEND_URL to the deployed backend origin.
+ */
+const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
 
 function productsAsText(productList) {
   if (!Array.isArray(productList) || productList.length === 0) {
@@ -171,121 +118,10 @@ function createPrompt({ rating, isSatisfied, businessProfile, customerName, extr
   Output format: return only plain review sentence(s). Do not return React, JSX, HTML, JSON, markdown, labels, or code fences.`;
 }
 
-function canCallProvider(runtimeConfig) {
-  const runtimeApiKey = String(runtimeConfig?.apiKey || "");
-  const runtimeProvider = String(runtimeConfig?.provider || "");
-  const isTemporaryKey = runtimeApiKey.length === 0 || runtimeApiKey.startsWith("TEMP_");
-  if (isTemporaryKey || runtimeProvider === "demo") {
-    return false;
-  }
-
-  return ["openai", "groq"].includes(runtimeProvider);
-}
-
-async function parseProviderError(response) {
-  const contentType = String(response.headers.get("content-type") || "").toLowerCase();
-
-  if (contentType.includes("application/json")) {
-    try {
-      const payload = await response.json();
-      const jsonMessage = payload?.error?.message || payload?.message;
-      if (typeof jsonMessage === "string" && jsonMessage.trim()) {
-        return jsonMessage.trim();
-      }
-    } catch (error) {
-      // Fall through to text parser.
-    }
-  }
-
-  try {
-    const text = (await response.text()).trim();
-    if (!text) {
-      return "Unknown provider error.";
-    }
-
-    return text.slice(0, 240);
-  } catch (error) {
-    return "Unknown provider error.";
-  }
-}
-
-async function tryProviderGeneration(prompt, runtimeConfig) {
-  if (!canCallProvider(runtimeConfig)) {
-    return null;
-  }
-
-  const runtimeProvider = runtimeConfig.provider;
-  const runtimeApiKey = runtimeConfig.apiKey;
-  const runtimeModel = runtimeConfig.model;
-
-  const requestConfig =
-    runtimeProvider === "groq"
-      ? {
-          endpoint: "https://api.groq.com/openai/v1/chat/completions",
-          model: runtimeModel || "llama-3.1-8b-instant",
-        }
-      : {
-          endpoint: "https://api.openai.com/v1/chat/completions",
-          model: runtimeModel || "gpt-4o-mini",
-        };
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => {
-    controller.abort();
-  }, 20000);
-
-  try {
-    const response = await fetch(requestConfig.endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${runtimeApiKey}`,
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: requestConfig.model,
-        messages: [
-          {
-            role: "system",
-            content: "You are an assistant that writes concise Google review comments.",
-          },
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-        temperature: 0.75,
-      }),
-    });
-
-    if (!response.ok) {
-      const providerError = await parseProviderError(response);
-      throw new Error(`${runtimeProvider.toUpperCase()} request failed (${response.status}): ${providerError}`);
-    }
-
-    const payload = await response.json();
-    const text = payload?.choices?.[0]?.message?.content;
-
-    if (typeof text === "string" && text.trim()) {
-      const cleanedText = sanitizeGeneratedReview(text);
-      if (cleanedText) {
-        return cleanedText;
-      }
-    }
-
-    throw new Error(`${runtimeProvider.toUpperCase()} response did not include review text.`);
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      throw new Error(`${runtimeProvider.toUpperCase()} request timed out.`);
-    }
-
-    throw error;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
-
+/**
+ * Call the backend to generate a review.
+ * Returns { text, provider, fallbackReason? } — same shape as before.
+ */
 export async function generateAiReviewSuggestion({
   rating,
   isSatisfied,
@@ -294,39 +130,32 @@ export async function generateAiReviewSuggestion({
   extraNotes,
 }) {
   const safeRating = Math.max(1, Math.min(5, Number(rating) || 5));
-  const prompt = createPrompt({
-    rating: safeRating,
-    isSatisfied,
-    businessProfile,
-    customerName,
-    extraNotes,
-  });
-
-  let fallbackReason = "";
-  let runtimeConfig = {
-    provider: envAiProvider,
-    apiKey: envAiApiKey,
-    model: envAiModel,
-  };
 
   try {
-    runtimeConfig = await resolveRuntimeAiConfig();
-    const providerReview = await tryProviderGeneration(prompt, runtimeConfig);
-    if (providerReview) {
-      return {
-        text: providerReview,
-        provider: runtimeConfig.provider,
-      };
-    }
-  } catch (error) {
-    fallbackReason =
-      error instanceof Error && error.message
-        ? error.message
-        : "AI provider is currently unavailable.";
-  }
+    const response = await fetch(`${BACKEND_URL}/api/ai/generate-review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rating: safeRating,
+        isSatisfied,
+        businessProfile,
+        customerName,
+        extraNotes,
+      }),
+    });
 
-  if (canCallProvider(runtimeConfig) && !fallbackReason) {
-    fallbackReason = "AI provider did not return a review suggestion.";
+    if (response.ok) {
+      const data = await response.json();
+      if (data?.text) {
+        return {
+          text: data.text,
+          provider: data.provider || "backend",
+          ...(data.fallbackReason ? { fallbackReason: data.fallbackReason } : {}),
+        };
+      }
+    }
+  } catch (_) {
+    // Network error — fall through to local fallback below.
   }
 
   return {
@@ -337,6 +166,6 @@ export async function generateAiReviewSuggestion({
       extraNotes,
     }),
     provider: "demo",
-    fallbackReason,
+    fallbackReason: "Backend service unreachable. Using offline fallback.",
   };
 }

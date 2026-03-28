@@ -46,7 +46,6 @@ const defaultUserForm = {
 const defaultRuntimeForm = {
   aiProvider: "",
   aiModel: "",
-  aiApiKey: "",
 };
 
 function toAdminUserFormValues(userItem) {
@@ -177,7 +176,7 @@ function AdminConsolePage() {
       setRuntimeForm({
         aiProvider: runtimeSettings.aiProvider || "",
         aiModel: runtimeSettings.aiModel || "",
-        aiApiKey: runtimeSettings.aiApiKey || "",
+
       });
     } catch (error) {
       setErrorMessage(error.message || "Unable to load admin console data.");
@@ -510,17 +509,12 @@ function AdminConsolePage() {
                 />
               </label>
 
-              <label className="span-2">
-                AI API Key
-                <input
-                  type="text"
-                  name="aiApiKey"
-                  value={runtimeForm.aiApiKey}
-                  onChange={handleRuntimeFormChange}
-                  placeholder="sk-..."
-                  required
-                />
-              </label>
+              <div className="span-2">
+                <p style={{ fontSize: "0.85rem", color: "var(--color-muted, #888)", margin: 0 }}>
+                  AI API key is managed via <code>AI_API_KEY</code> in <code>backend/.env</code>.
+                  It is never stored in or served from the database.
+                </p>
+              </div>
 
               <div className="span-2 inline-actions">
                 <button type="submit" className="btn btn-primary" disabled={savingRuntime}>

@@ -780,7 +780,45 @@ button {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #fff;
-  padding: 0.5rem;
+  padding: 0.9rem 0.9rem 0.75rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.28rem;
+}
+
+.qr-title {
+  font-family: "Fraunces", serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--primary);
+}
+
+.qr-tagline {
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  text-align: center;
+}
+
+.qr-domain {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.qr-gap {
+  height: 0.45rem;
+}
+
+.qr-business-name {
+  margin-top: 0.35rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-align: center;
 }
 
 .qr-details {
