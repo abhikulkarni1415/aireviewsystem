@@ -113,7 +113,7 @@ function AuthPage() {
     }));
   };
 
-  const requireBusinessProfile = () => {
+  const requireBusinessProfile = ({ requireEmail = false } = {}) => {
     if (!formValues.fullName.trim()) {
       throw new Error("Please enter full name.");
     }
@@ -122,7 +122,7 @@ function AuthPage() {
       throw new Error("Please enter phone number.");
     }
 
-    if (!formValues.email.trim()) {
+    if (requireEmail && !formValues.email.trim()) {
       throw new Error("Please enter email.");
     }
 
@@ -160,7 +160,7 @@ function AuthPage() {
 
     try {
       if (isSignupMode) {
-        requireBusinessProfile();
+        requireBusinessProfile({ requireEmail: true });
 
         if (!formValues.password.trim()) {
           throw new Error("Please enter password.");
@@ -190,7 +190,7 @@ function AuthPage() {
 
     try {
       if (isSignupMode) {
-        requireBusinessProfile();
+        requireBusinessProfile({ requireEmail: false });
         await loginWithGoogle(getProfilePayload());
       } else {
         await loginWithGoogle();
@@ -217,7 +217,7 @@ function AuthPage() {
 
     try {
       if (isSignupMode) {
-        requireBusinessProfile();
+        requireBusinessProfile({ requireEmail: false });
       }
 
       const response = await requestPhoneOtp({
@@ -302,7 +302,7 @@ function AuthPage() {
           value={formValues.email}
           onChange={handleChange}
           placeholder="Email address"
-          required={isSignupMode}
+          required={isSignupMode && authMethod === "email"}
         />
       </div>
 
