@@ -1283,6 +1283,62 @@ button {
   transition: border-color 180ms ease;
 }
 
+/* ── Confirmation Modal ───────────────────────────────────────────── */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 20, 40, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.confirm-modal {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 2rem;
+  max-width: 480px;
+  width: 100%;
+  box-shadow: 0 24px 64px rgba(10, 20, 40, 0.22);
+}
+
+.confirm-modal h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.confirm-modal > p {
+  margin: 0 0 1rem;
+  color: #5c6880;
+  font-size: 0.9rem;
+}
+
+.confirm-field {
+  background: #f4f7fc;
+  border-radius: 8px;
+  padding: 0.7rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.confirm-field strong {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8892a4;
+  margin-bottom: 0.2rem;
+}
+
+.confirm-field span {
+  font-size: 0.95rem;
+  color: #162336;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+
 .form-input:focus,
 .form-textarea:focus {
   outline: none;

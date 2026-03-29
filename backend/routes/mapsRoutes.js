@@ -147,9 +147,58 @@ async function expandShortGoogleMapsUrl(rawInput) {
   }
 }
 
+async function fetchPlaceDetails(placeId) {
+  if (!MAPS_API_KEY || !placeId) {
+    return { name: "", address: "" };
+  }
+
+  // Places API (New)
+  try {
+    const detailsResponse = await fetch(
+      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
+      {
+        method: "GET",
+        headers: {
+          "X-Goog-Api-Key": MAPS_API_KEY,
+          "X-Goog-FieldMask": "displayName,formattedAddress",
+        },
+      }
+    );
+    if (detailsResponse.ok) {
+      const data = await detailsResponse.json();
+      return {
+        name: String(data?.displayName?.text || data?.displayName || ""),
+        address: String(data?.formattedAddress || ""),
+      };
+    }
+  } catch {
+    // Try legacy fallback.
+  }
+
+  // Places API (Legacy)
+  try {
+    const detailsUrl =
+      `https://maps.googleapis.com/maps/api/place/details/json` +
+      `?place_id=${encodeURIComponent(placeId)}` +
+      `&fields=name,formatted_address&key=${encodeURIComponent(MAPS_API_KEY)}`;
+    const detailsResponse = await fetch(detailsUrl);
+    if (detailsResponse.ok) {
+      const data = await detailsResponse.json();
+      return {
+        name: String(data?.result?.name || ""),
+        address: String(data?.result?.formatted_address || ""),
+      };
+    }
+  } catch {
+    // Ignore.
+  }
+
+  return { name: "", address: "" };
+}
+
 async function resolvePlaceIdByText(textQuery) {
   if (!MAPS_API_KEY) {
-    return "";
+    return { placeId: "", name: "", address: "" };
   }
 
   // 1) Places API (New)
@@ -159,16 +208,21 @@ async function resolvePlaceIdByText(textQuery) {
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": MAPS_API_KEY,
-        "X-Goog-FieldMask": "places.id",
+        "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress",
       },
       body: JSON.stringify({ textQuery }),
     });
 
     if (newApiResponse.ok) {
       const payload = await newApiResponse.json();
-      const placeId = String(payload?.places?.[0]?.id || "");
+      const place = payload?.places?.[0];
+      const placeId = String(place?.id || "");
       if (placeId) {
-        return placeId;
+        return {
+          placeId,
+          name: String(place?.displayName?.text || place?.displayName || ""),
+          address: String(place?.formattedAddress || ""),
+        };
       }
     }
   } catch {
@@ -180,14 +234,19 @@ async function resolvePlaceIdByText(textQuery) {
     const findPlaceUrl =
       `https://maps.googleapis.com/maps/api/place/findplacefromtext/json` +
       `?input=${encodeURIComponent(textQuery)}` +
-      `&inputtype=textquery&fields=place_id&key=${encodeURIComponent(MAPS_API_KEY)}`;
+      `&inputtype=textquery&fields=place_id,name,formatted_address&key=${encodeURIComponent(MAPS_API_KEY)}`;
 
     const findPlaceResponse = await fetch(findPlaceUrl);
     if (findPlaceResponse.ok) {
       const payload = await findPlaceResponse.json();
-      const placeId = String(payload?.candidates?.[0]?.place_id || "");
+      const candidate = payload?.candidates?.[0];
+      const placeId = String(candidate?.place_id || "");
       if (placeId) {
-        return placeId;
+        return {
+          placeId,
+          name: String(candidate?.name || ""),
+          address: String(candidate?.formatted_address || ""),
+        };
       }
     }
   } catch {
@@ -204,20 +263,24 @@ async function resolvePlaceIdByText(textQuery) {
     const textSearchResponse = await fetch(textSearchUrl);
     if (textSearchResponse.ok) {
       const payload = await textSearchResponse.json();
-      const placeId = String(payload?.results?.[0]?.place_id || "");
+      const result = payload?.results?.[0];
+      const placeId = String(result?.place_id || "");
       if (placeId) {
-        return placeId;
+        return {
+          placeId,
+          name: String(result?.name || ""),
+          address: String(result?.formatted_address || ""),
+        };
       }
     }
   } catch {
     // Final failure.
   }
 
-  return "";
+  return { placeId: "", name: "", address: "" };
 }
 
 router.post("/resolve-placeid", mapsLimiter, async (req, res) => {
-    debugger;
   const googleMapsUrl = String(req.body?.googleMapsUrl || "").trim();
   const businessName = String(req.body?.businessName || "").trim();
   const businessLocation = String(req.body?.businessLocation || "").trim();
@@ -238,15 +301,31 @@ router.post("/resolve-placeid", mapsLimiter, async (req, res) => {
     }
 
     let placeId = String(parsed.placeId || "");
+    let resolvedName = "";
+    let resolvedAddress = "";
+
+    if (placeId) {
+      // Already have placeId from URL — fetch name/address via details.
+      const details = await fetchPlaceDetails(placeId);
+      resolvedName = details.name;
+      resolvedAddress = details.address;
+    }
+
     if (!placeId && parsed.textQuery) {
-      placeId = await resolvePlaceIdByText(parsed.textQuery);
+      const result = await resolvePlaceIdByText(parsed.textQuery);
+      placeId = result.placeId;
+      resolvedName = result.name;
+      resolvedAddress = result.address;
     }
 
     // Fallback: compose query from business context when share URL is weak.
     if (!placeId && (businessName || businessLocation)) {
       const composedQuery = `${businessName} ${businessLocation}`.trim();
       if (composedQuery) {
-        placeId = await resolvePlaceIdByText(composedQuery);
+        const result = await resolvePlaceIdByText(composedQuery);
+        placeId = result.placeId;
+        resolvedName = result.name;
+        resolvedAddress = result.address;
       }
     }
 
@@ -265,7 +344,12 @@ router.post("/resolve-placeid", mapsLimiter, async (req, res) => {
 
     const writeReviewUrl = `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
 
-    return res.json({ placeId, writeReviewUrl });
+    return res.json({
+      placeId,
+      writeReviewUrl,
+      businessName: resolvedName,
+      businessLocation: resolvedAddress,
+    });
   } catch (error) {
     return res.status(500).json({
       error: error instanceof Error ? error.message : "Failed to resolve place ID.",

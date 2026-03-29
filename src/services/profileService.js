@@ -171,13 +171,33 @@ function loadGoogleMapsScript() {
 
 async function resolvePlaceIdInBrowser({ googleMapsUrl, businessName, businessLocation }) {
   const parsed = parseMapsShareUrl(googleMapsUrl);
+
   if (parsed.placeId) {
-    return { placeId: parsed.placeId, source: "url" };
+    // Try to enrich with name/address from Places API.
+    if (GOOGLE_MAPS_API_KEY && typeof window !== "undefined") {
+      try {
+        await loadGoogleMapsScript();
+        if (window.google?.maps?.importLibrary) {
+          const { Place } = await window.google.maps.importLibrary("places");
+          const place = new Place({ id: parsed.placeId });
+          await place.fetchFields({ fields: ["displayName", "formattedAddress"] });
+          return {
+            placeId: parsed.placeId,
+            resolvedBusinessName: String(place.displayName || ""),
+            resolvedLocation: String(place.formattedAddress || ""),
+            source: "url",
+          };
+        }
+      } catch {
+        // Fall through — return just the placeId.
+      }
+    }
+    return { placeId: parsed.placeId, resolvedBusinessName: "", resolvedLocation: "", source: "url" };
   }
 
   await loadGoogleMapsScript();
   if (!window.google?.maps?.importLibrary) {
-    return { placeId: "", error: parsed.error || "Google Maps Places library is unavailable." };
+    return { placeId: "", resolvedBusinessName: "", resolvedLocation: "", error: parsed.error || "Google Maps Places library is unavailable." };
   }
 
   const { Place } = await window.google.maps.importLibrary("places");
@@ -194,16 +214,22 @@ async function resolvePlaceIdInBrowser({ googleMapsUrl, businessName, businessLo
   for (const queryText of queries) {
     const response = await Place.searchByText({
       textQuery: queryText,
-      fields: ["id"],
+      fields: ["id", "displayName", "formattedAddress"],
     });
 
-    const placeId = String(response?.places?.[0]?.id || "");
+    const firstPlace = response?.places?.[0];
+    const placeId = String(firstPlace?.id || "");
     if (placeId) {
-      return { placeId, source: "browser" };
+      return {
+        placeId,
+        resolvedBusinessName: String(firstPlace?.displayName || ""),
+        resolvedLocation: String(firstPlace?.formattedAddress || ""),
+        source: "browser",
+      };
     }
   }
 
-  return { placeId: "", error: parsed.error || "Could not resolve place ID in browser." };
+  return { placeId: "", resolvedBusinessName: "", resolvedLocation: "", error: parsed.error || "Could not resolve place ID in browser." };
 }
 
 function requireFirebase() {
@@ -303,21 +329,28 @@ export async function createReviewLink(payload) {
   let googleReviewWriteUrl = "";
   let placeIdResolutionError = "";
 
-  try {
-    const browserResult = await resolvePlaceIdInBrowser({
-      googleMapsUrl: payload.googleMapsUrl,
-      businessName: payload.businessName,
-      businessLocation: payload.businessLocation,
-    });
-    googlePlaceId = String(browserResult?.placeId || "");
-    if (!googlePlaceId && browserResult?.error) {
-      placeIdResolutionError = String(browserResult.error);
+  // Use pre-resolved place ID from caller to skip redundant resolution.
+  if (payload.preResolvedPlaceId) {
+    googlePlaceId = extractPlaceIdFromText(payload.preResolvedPlaceId);
+  }
+
+  if (!googlePlaceId) {
+    try {
+      const browserResult = await resolvePlaceIdInBrowser({
+        googleMapsUrl: payload.googleMapsUrl,
+        businessName: payload.businessName,
+        businessLocation: payload.businessLocation,
+      });
+      googlePlaceId = String(browserResult?.placeId || "");
+      if (!googlePlaceId && browserResult?.error) {
+        placeIdResolutionError = String(browserResult.error);
+      }
+    } catch (error) {
+      placeIdResolutionError =
+        error instanceof Error
+          ? error.message
+          : "Unable to resolve Place ID in browser.";
     }
-  } catch (error) {
-    placeIdResolutionError =
-      error instanceof Error
-        ? error.message
-        : "Unable to resolve Place ID in browser.";
   }
 
   try {
@@ -514,6 +547,91 @@ export async function saveReviewSubmission(payload) {
   }
 
   return reviewSubmission;
+}
+
+export async function resolveGooglePlaceId({ googleMapsUrl, businessName, businessLocation, manualPlaceId = "" }) {
+  let placeId = "";
+  let error = "";
+  let resolvedBusinessName = "";
+  let resolvedLocation = "";
+
+  try {
+    const browserResult = await resolvePlaceIdInBrowser({
+      googleMapsUrl,
+      businessName,
+      businessLocation,
+    });
+    placeId = String(browserResult?.placeId || "");
+    resolvedBusinessName = String(browserResult?.resolvedBusinessName || "");
+    resolvedLocation = String(browserResult?.resolvedLocation || "");
+    if (!placeId && browserResult?.error) {
+      error = String(browserResult.error);
+    }
+  } catch (resolveError) {
+    error = resolveError instanceof Error ? resolveError.message : "Unable to resolve Place ID in browser.";
+  }
+
+  try {
+    if (!placeId && googleMapsUrl) {
+      const response = await fetch(`${BACKEND_URL}/api/maps/resolve-placeid`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ googleMapsUrl, businessName, businessLocation }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        placeId = String(data?.placeId || "");
+        if (data?.businessName) resolvedBusinessName = String(data.businessName);
+        if (data?.businessLocation) resolvedLocation = String(data.businessLocation);
+        if (placeId) error = "";
+      } else {
+        const errorPayload = await response.json().catch(() => ({}));
+        error = String(errorPayload?.error || "Unable to resolve Place ID from backend.");
+      }
+    }
+  } catch (resolveError) {
+    error = resolveError instanceof Error ? resolveError.message : "Unable to resolve Place ID due to network issue.";
+  }
+
+  if (!placeId) {
+    placeId = extractPlaceIdFromText(googleMapsUrl);
+    if (placeId) error = "";
+  }
+
+  if (!placeId && manualPlaceId) {
+    placeId = extractPlaceIdFromText(manualPlaceId);
+    if (placeId) error = "";
+  }
+
+  return { placeId, error, resolvedBusinessName, resolvedLocation };
+}
+
+export async function updateReviewLinksSubscription(ownerUid, { subscriptionStartAt, subscriptionEndAt, planId, durationMonths }) {
+  requireFirebase();
+
+  if (!ownerUid) {
+    return;
+  }
+
+  try {
+    const linkQuery = query(
+      collection(db, "reviewLinks"),
+      where("ownerUid", "==", ownerUid)
+    );
+    const snapshot = await getDocs(linkQuery);
+    await Promise.all(
+      snapshot.docs.map((item) =>
+        updateDoc(doc(db, "reviewLinks", item.id), {
+          subscriptionStartAt: Number(subscriptionStartAt || 0),
+          subscriptionEndAt: Number(subscriptionEndAt || 0),
+          planId: String(planId || ""),
+          durationMonths: Number(durationMonths || 0),
+        })
+      )
+    );
+  } catch (error) {
+    throw normalizeFirestoreError(error, "Unable to update review links subscription.");
+  }
 }
 
 export async function getSubmissionsByOwner(ownerUid) {

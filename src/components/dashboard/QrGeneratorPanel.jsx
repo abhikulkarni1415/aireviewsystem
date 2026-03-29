@@ -1,6 +1,7 @@
-import { Copy, Download, ExternalLink, QrCode } from "lucide-react";
+import { Copy, Download, ExternalLink, QrCode, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { resolveGooglePlaceId } from "../../services/profileService";
 
 const TEMP_PLACE_ID_FINDER_URL = "http://localhost:5175";
 const MAX_PLACE_ID_RETRIES = 3;
@@ -28,6 +29,8 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
   const [showManualPlaceIdInput, setShowManualPlaceIdInput] = useState(false);
   const [placeIdRetryCount, setPlaceIdRetryCount] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [resolving, setResolving] = useState(false);
+  const [pendingConfirmation, setPendingConfirmation] = useState(null);
   const qrBlockRef = useRef(null);
 
   const latestLink = useMemo(() => links[0] || null, [links]);
@@ -39,7 +42,7 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
       ? "wordonmap.app"
       : String(window.location.host || "wordonmap.app").replace(/^www\./i, "");
 
-  const handleCreateLink = async (event) => {
+  const handleResolveAndPreview = async (event) => {
     event.preventDefault();
     setFeedbackMessage("");
 
@@ -48,33 +51,69 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
       return;
     }
 
+    setResolving(true);
     try {
-      await onCreateLink(googleMapsUrl, manualPlaceId);
+      const result = await resolveGooglePlaceId({
+        googleMapsUrl,
+        businessName: profile?.businessName || "",
+        businessLocation: profile?.businessLocation || "",
+        manualPlaceId,
+      });
+
+      if (result.placeId) {
+        setPendingConfirmation({
+          placeId: result.placeId,
+          businessName: result.resolvedBusinessName || profile?.businessName || "",
+          businessLocation: result.resolvedLocation || profile?.businessLocation || "",
+          googleMapsUrl,
+          manualPlaceId: result.placeId,
+        });
+      } else {
+        const nextRetryCount = placeIdRetryCount + 1;
+        const remainingRetries = Math.max(MAX_PLACE_ID_RETRIES - nextRetryCount, 0);
+        setPlaceIdRetryCount(nextRetryCount);
+
+        if (nextRetryCount < MAX_PLACE_ID_RETRIES) {
+          setFeedbackMessage(
+            `${result.error || "Could not resolve Place ID."} Retry ${remainingRetries} more time(s) before manual Place ID option appears.`
+          );
+        } else {
+          setFeedbackMessage(result.error || "Could not resolve Place ID. Please enter it manually below.");
+          setShowManualPlaceIdInput(true);
+        }
+      }
+    } catch (error) {
+      setFeedbackMessage(error?.message || "Unable to resolve Place ID.");
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const handleConfirmCreate = async () => {
+    if (!pendingConfirmation) return;
+    const {
+      googleMapsUrl: confirmedUrl,
+      manualPlaceId: confirmedPlaceId,
+      businessName: confirmedBusinessName,
+      businessLocation: confirmedBusinessLocation,
+    } = pendingConfirmation;
+    setPendingConfirmation(null);
+    setFeedbackMessage("");
+
+    try {
+      await onCreateLink(confirmedUrl, confirmedPlaceId, confirmedBusinessName, confirmedBusinessLocation);
       setGoogleMapsUrl("");
       setManualPlaceId("");
       setShowManualPlaceIdInput(false);
       setPlaceIdRetryCount(0);
       setFeedbackMessage("New review QR link generated successfully.");
     } catch (error) {
-      const message = error?.message || "Unable to generate QR link.";
-      const nextRetryCount = placeIdRetryCount + 1;
-      const remainingRetries = Math.max(MAX_PLACE_ID_RETRIES - nextRetryCount, 0);
-
-      if (/add place id manually|place id/i.test(message) && nextRetryCount < MAX_PLACE_ID_RETRIES) {
-        setPlaceIdRetryCount(nextRetryCount);
-        setFeedbackMessage(
-          `${message} Retry ${remainingRetries} more time(s) before manual Place ID option appears.`
-        );
-        return;
-      }
-
-      setFeedbackMessage(message);
-      setPlaceIdRetryCount(nextRetryCount);
-
-      if (/add place id manually|place id/i.test(message) && nextRetryCount >= MAX_PLACE_ID_RETRIES) {
-        setShowManualPlaceIdInput(true);
-      }
+      setFeedbackMessage(error?.message || "Unable to generate QR link.");
     }
+  };
+
+  const handleCancelConfirmation = () => {
+    setPendingConfirmation(null);
   };
 
   const copyReviewLink = async (url) => {
@@ -194,7 +233,7 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
         </p>
       )}
 
-      <form className="form-grid" onSubmit={handleCreateLink}>
+      <form className="form-grid" onSubmit={handleResolveAndPreview}>
         <label className="span-2">
           Google Maps Store URL
           <input
@@ -244,13 +283,59 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={creating || !subscriptionSummary}
+            disabled={resolving || creating || !subscriptionSummary}
           >
             <QrCode size={16} />
-            {creating ? "Generating..." : "Create Review QR"}
+            {resolving ? "Resolving Place ID..." : creating ? "Generating..." : "Create Review QR"}
           </button>
         </div>
       </form>
+
+      {pendingConfirmation && (
+        <div className="confirm-overlay">
+          <div className="confirm-modal">
+            <h3>Confirm Your Business</h3>
+            <p>Please verify the details below before generating your QR code.</p>
+
+            <div className="confirm-field">
+              <strong>Business Name</strong>
+              <span>{pendingConfirmation.businessName || "—"}</span>
+            </div>
+            <div className="confirm-field">
+              <strong>Business Location</strong>
+              <span>{pendingConfirmation.businessLocation || "—"}</span>
+            </div>
+            <div className="confirm-field">
+              <strong>Google Place ID</strong>
+              <span>{pendingConfirmation.placeId}</span>
+            </div>
+
+            <p className="small-note" style={{ marginTop: "0.75rem" }}>
+              This QR code will be linked to this Place ID. You can generate only one QR per place within a subscription period.
+            </p>
+
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={creating}
+                onClick={handleConfirmCreate}
+              >
+                <QrCode size={16} />
+                {creating ? "Generating..." : "Confirm & Generate QR"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={handleCancelConfirmation}
+              >
+                <X size={16} />
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {feedbackMessage && <p className="feedback-text">{feedbackMessage}</p>}
 

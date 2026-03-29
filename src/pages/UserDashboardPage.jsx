@@ -5,8 +5,10 @@ import QrGeneratorPanel from "../components/dashboard/QrGeneratorPanel";
 import { useAuth } from "../context/AuthContext";
 import {
   createReviewLink,
+  deleteReviewLink,
   getReviewLinksByOwner,
   getSubmissionsByOwner,
+  updateReviewLinksSubscription,
 } from "../services/profileService";
 import {
   getActiveSubscriptionFromPayments,
@@ -106,7 +108,7 @@ function UserDashboardPage() {
     }
   };
 
-  const handleCreateLink = async (googleMapsUrl, manualPlaceId = "") => {
+  const handleCreateLink = async (googleMapsUrl, confirmedPlaceId = "", resolvedBusinessName = "", resolvedLocation = "") => {
     if (!user?.uid) {
       throw new Error("No user session found.");
     }
@@ -119,14 +121,18 @@ function UserDashboardPage() {
         throw new Error("No active subscription found. Please purchase a plan first.");
       }
 
+      // Delete all existing QR links — user can only have one at a time.
+      await Promise.all(links.map((link) => deleteReviewLink(link.slug)));
+
       const reviewLink = await createReviewLink({
         ownerUid: user.uid,
-        businessName: profile?.businessName || "My Business",
+        businessName: resolvedBusinessName || profile?.businessName || "My Business",
         businessDescription: profile?.businessDescription || "",
-        businessLocation: profile?.businessLocation || "",
+        businessLocation: resolvedLocation || profile?.businessLocation || "",
         productList: profile?.productList || [],
         googleMapsUrl,
-        manualPlaceId,
+        preResolvedPlaceId: confirmedPlaceId,
+        manualPlaceId: confirmedPlaceId,
         planId: subscription.planId,
         durationMonths: subscription.durationMonths,
         subscriptionStartAt: subscription.subscriptionStartAt,
@@ -161,7 +167,21 @@ function UserDashboardPage() {
       setLatestPayment(payment);
       const ownerPayments = await listOwnerPayments(user.uid);
       setPayments(ownerPayments);
-      setFeedbackMessage("Subscription activated successfully.");
+
+      // Update existing QR links so they work with the renewed subscription.
+      const newSubscription = getActiveSubscriptionFromPayments(ownerPayments);
+      if (newSubscription) {
+        await updateReviewLinksSubscription(user.uid, {
+          subscriptionStartAt: newSubscription.subscriptionStartAt,
+          subscriptionEndAt: newSubscription.subscriptionEndAt,
+          planId: newSubscription.planId,
+          durationMonths: newSubscription.durationMonths,
+        });
+        const ownerLinks = await getReviewLinksByOwner(user.uid);
+        setLinks(ownerLinks);
+      }
+
+      setFeedbackMessage("Subscription activated successfully. Your existing QR codes are now active.");
     } catch (error) {
       setFeedbackMessage(error.message || "Unable to start checkout.");
     } finally {
