@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { doc, setDoc } from "firebase/firestore";
 import { useAuth } from "../context/AuthContext";
 import { getUserProfile } from "../services/profileService";
 import {
@@ -10,6 +11,7 @@ import {
   listAllReviewLinks,
   listAllSubmissions,
   listAllUsers,
+  removeReviewLinkByAdmin,
   saveRuntimeSettings,
   upsertUserProfileByAdmin,
 } from "../services/adminService";
@@ -17,7 +19,7 @@ import {
   getActiveSubscriptionFromPayments,
   getRemainingDurationLabel,
 } from "../services/paymentService";
-import { auth } from "../services/firebase";
+import { auth, db, isFirebaseEnabled } from "../services/firebase";
 
 function formatDate(timestamp) {
   if (!timestamp) {
@@ -228,8 +230,26 @@ function AdminConsolePage() {
       }
 
       if (isTempAdmin && !nextProfile?.isAdmin) {
-        setTempAdminOverride(true);
-        // Bootstrap: set isAdmin: true in Firestore so normal rules pass on next load
+        // Persist temp admin access into the user's own Firestore profile.
+        // Current rules allow owners to write their own /users/{uid} document.
+        if (isFirebaseEnabled && db && nextUser?.uid) {
+          await setDoc(
+            doc(db, "users", nextUser.uid),
+            {
+              uid: nextUser.uid,
+              email: credentials.email,
+              isAdmin: true,
+              updatedAt: Date.now(),
+              createdAt: nextProfile?.createdAt || Date.now(),
+            },
+            { merge: true }
+          );
+
+          nextProfile = await getUserProfile(nextUser.uid);
+          await refreshProfile();
+        }
+
+        // Bootstrap: set isAdmin: true in Firestore from backend when Admin SDK is configured.
         try {
           const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
           if (idToken) {
@@ -243,6 +263,8 @@ function AdminConsolePage() {
         } catch (_bootstrapErr) {
           // Non-fatal — temp override is still active
         }
+
+        setTempAdminOverride(true);
       }
 
       setFeedbackMessage("Admin login successful.");
@@ -328,6 +350,28 @@ function AdminConsolePage() {
       await loadAdminData();
     } catch (error) {
       setErrorMessage(error.message || "Unable to remove user data.");
+    }
+  };
+
+  const handleDeleteReviewLink = async (slug) => {
+    if (!slug) {
+      return;
+    }
+
+    const confirmDelete = window.confirm(`Delete QR code link ${slug}?`);
+    if (!confirmDelete) {
+      return;
+    }
+
+    setErrorMessage("");
+    setFeedbackMessage("");
+
+    try {
+      await removeReviewLinkByAdmin(slug);
+      setFeedbackMessage("QR code deleted successfully.");
+      await loadAdminData();
+    } catch (error) {
+      setErrorMessage(error.message || "Unable to delete QR code.");
     }
   };
 
@@ -697,6 +741,41 @@ function AdminConsolePage() {
                         onClick={() => void handleDeleteUser(userItem.uid)}
                       >
                         Remove User
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+
+          <article className="card-block">
+            <div className="card-heading-row">
+              <div>
+                <p className="kicker">QR Codes</p>
+                <h3>Manage generated review links</h3>
+              </div>
+            </div>
+            {reviewLinks.length === 0 ? (
+              <p>No QR links found.</p>
+            ) : (
+              <div className="mini-table">
+                {reviewLinks.map((linkItem) => (
+                  <div className="mini-table-row admin-row" key={linkItem.slug}>
+                    <div>
+                      <p className="table-main">{linkItem.businessName || linkItem.slug}</p>
+                      <p className="table-sub">Slug: {linkItem.slug}</p>
+                      <p className="table-sub">Owner: {linkItem.ownerUid || "-"}</p>
+                      <p className="table-sub">Created: {formatDate(linkItem.createdAt)}</p>
+                      <p className="table-sub">Views: {linkItem.clicks || 0}</p>
+                    </div>
+                    <div>
+                      <button
+                        type="button"
+                        className="btn btn-small btn-outline"
+                        onClick={() => void handleDeleteReviewLink(linkItem.slug)}
+                      >
+                        Delete QR
                       </button>
                     </div>
                   </div>
