@@ -4,6 +4,7 @@ import AppShell from "./components/layout/AppShell";
 import { AuthProvider } from "./context/AuthContext";
 import AboutPage from "./pages/AboutPage";
 import AdminConsolePage from "./pages/AdminConsolePage";
+import AdminUserProfilePage from "./pages/AdminUserProfilePage";
 import AuthPage from "./pages/AuthPage";
 import ContactPage from "./pages/ContactPage";
 import HomePage from "./pages/HomePage";
@@ -24,6 +25,7 @@ function App() {
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/adminConsole" element={<AdminConsolePage />} />
+            <Route path="/adminConsole/user/:uid" element={<AdminUserProfilePage />} />
             <Route
               path="/dashboard"
               element={

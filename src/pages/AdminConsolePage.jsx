@@ -731,9 +731,16 @@ function AdminConsolePage() {
                       <button
                         type="button"
                         className="btn btn-small btn-ghost"
+                        onClick={() => navigate(`/adminConsole/user/${userItem.uid}`)}
+                      >
+                        User Profile
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-small btn-ghost"
                         onClick={() => handleEditUser(userItem)}
                       >
-                        Edit User
+                        Quick Edit
                       </button>
                       <button
                         type="button"
