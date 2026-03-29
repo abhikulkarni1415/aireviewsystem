@@ -1,0 +1,16 @@
+{
+  "name": "@js-api-samples/placeid-from-share-link",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "tsc && bash ../jsfiddle.sh placeid-from-share-link && bash ../app.sh placeid-from-share-link && bash ../docs.sh placeid-from-share-link && npm run build:vite --workspace=. && bash ../dist.sh placeid-from-share-link",
+    "test": "tsc && npm run build:vite --workspace=.",
+    "start": "tsc && vite build --base './' && vite --port 5175 --strictPort",
+    "build:vite": "vite build --base './'",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/google.maps": "^3.58.1",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.3"
+  }
+}

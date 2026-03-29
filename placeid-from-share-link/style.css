@@ -1,0 +1,109 @@
+/**
+ * @license
+ * Copyright 2026 Google LLC. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+/* [START maps_placeid_from_share_link] */
+
+:root {
+    color-scheme: light;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    --bg: #f4f7fb;
+    --card: #ffffff;
+    --text: #0b1f33;
+    --muted: #5a6e82;
+    --border: #ccd7e2;
+    --primary: #0057d9;
+    --primary-hover: #0049b5;
+    --error: #b81f28;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: linear-gradient(135deg, #edf4ff 0%, #f8fbff 55%, #eef6f3 100%);
+    color: var(--text);
+}
+
+body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.shell {
+    width: min(720px, 100%);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 16px 36px rgba(21, 54, 86, 0.12);
+}
+
+h1 {
+    margin: 0 0 8px;
+    font-size: 1.5rem;
+}
+
+p {
+    margin: 0 0 20px;
+    color: var(--muted);
+}
+
+label {
+    display: block;
+    margin: 16px 0 8px;
+    font-weight: 600;
+}
+
+input,
+button {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    font-size: 1rem;
+}
+
+input {
+    padding: 12px;
+}
+
+input[readonly] {
+    background: #f7f9fc;
+}
+
+button {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+button:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
+button:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+#status {
+    margin-top: 14px;
+    min-height: 24px;
+    color: var(--muted);
+}
+
+#status.error {
+    color: var(--error);
+}
+
+/* [END maps_placeid_from_share_link] */

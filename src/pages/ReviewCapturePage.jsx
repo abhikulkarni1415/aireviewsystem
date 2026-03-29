@@ -13,6 +13,28 @@ import {
 const TEMP_GOOGLE_REVIEW_URL =
   "https://search.google.com/local/writereview?placeid=ChIJN7bAVoGjxTsRIdxg9oYKieg";
 
+function extractPlaceIdFromText(value) {
+  const match = String(value || "").match(/ChI[A-Za-z0-9_-]{8,}/);
+  return match ? match[0] : "";
+}
+
+function resolveGoogleWriteReviewUrl(reviewLink) {
+  const explicitWriteUrl = String(reviewLink?.googleReviewWriteUrl || "").trim();
+  if (explicitWriteUrl) {
+    return explicitWriteUrl;
+  }
+
+  const placeId =
+    String(reviewLink?.googlePlaceId || "").trim() ||
+    extractPlaceIdFromText(reviewLink?.googleMapsUrl);
+
+  if (placeId) {
+    return `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`;
+  }
+
+  return String(reviewLink?.googleMapsUrl || "").trim() || TEMP_GOOGLE_REVIEW_URL;
+}
+
 function resolveReviewPageError(error) {
   const message =
     error instanceof Error && error.message
@@ -200,7 +222,7 @@ function ReviewCapturePage() {
         console.warn("Could not copy to clipboard");
       }
 
-      const targetReviewUrl = reviewLink?.googleMapsUrl || TEMP_GOOGLE_REVIEW_URL;
+      const targetReviewUrl = resolveGoogleWriteReviewUrl(reviewLink);
       window.open(targetReviewUrl, "_blank", "noopener,noreferrer");
       setStatusMessage(
         "Review copied. Google review page opened. Paste the copied review in the input box and submit."

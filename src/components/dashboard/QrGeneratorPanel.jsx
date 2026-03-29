@@ -10,6 +10,15 @@ function formatDate(timestamp) {
   return new Date(timestamp).toLocaleString();
 }
 
+function extractPlaceIdFromText(value) {
+  const match = String(value || "").match(/ChI[A-Za-z0-9_-]{8,}/);
+  return match ? match[0] : "";
+}
+
+function getPlaceIdForDisplay(linkItem) {
+  return String(linkItem?.googlePlaceId || "").trim() || extractPlaceIdFromText(linkItem?.googleMapsUrl);
+}
+
 function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscriptionSummary }) {
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [feedbackMessage, setFeedbackMessage] = useState("");
@@ -191,6 +200,12 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
           <div className="qr-details">
             <h4>{profile?.businessName || latestLink.businessName || "Your Store"}</h4>
             <p>Created: {formatDate(latestLink.createdAt)}</p>
+            <p className="table-sub">
+              Place ID: {getPlaceIdForDisplay(latestLink) || "Not resolved yet"}
+            </p>
+            {latestLink.placeIdResolutionError && !getPlaceIdForDisplay(latestLink) ? (
+              <p className="error-text">{latestLink.placeIdResolutionError}</p>
+            ) : null}
             <p className="mono-text">{`${window.location.origin}/r/${latestLink.slug}`}</p>
             <div className="inline-actions">
               <button
@@ -234,6 +249,12 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
                 <div>
                   <p className="table-main">{linkItem.businessName}</p>
                   <p className="table-sub">/r/{linkItem.slug}</p>
+                  <p className="table-sub">
+                    Place ID: {getPlaceIdForDisplay(linkItem) || "Not resolved yet"}
+                  </p>
+                  {linkItem.placeIdResolutionError && !getPlaceIdForDisplay(linkItem) ? (
+                    <p className="error-text">{linkItem.placeIdResolutionError}</p>
+                  ) : null}
                 </div>
                 <div>
                   <p className="table-sub">Views: {linkItem.clicks || 0}</p>
