@@ -2,6 +2,9 @@ import { Copy, Download, ExternalLink, QrCode } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
+const TEMP_PLACE_ID_FINDER_URL = "http://localhost:5175";
+const MAX_PLACE_ID_RETRIES = 3;
+
 function formatDate(timestamp) {
   if (!timestamp) {
     return "-";
@@ -21,6 +24,9 @@ function getPlaceIdForDisplay(linkItem) {
 
 function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscriptionSummary }) {
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
+  const [manualPlaceId, setManualPlaceId] = useState("");
+  const [showManualPlaceIdInput, setShowManualPlaceIdInput] = useState(false);
+  const [placeIdRetryCount, setPlaceIdRetryCount] = useState(0);
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const qrBlockRef = useRef(null);
 
@@ -31,15 +37,40 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
 
   const handleCreateLink = async (event) => {
     event.preventDefault();
+    setFeedbackMessage("");
 
     if (!googleMapsUrl.startsWith("http")) {
       setFeedbackMessage("Please enter a valid Google Maps URL starting with http.");
       return;
     }
 
-    await onCreateLink(googleMapsUrl);
-    setGoogleMapsUrl("");
-    setFeedbackMessage("New review QR link generated successfully.");
+    try {
+      await onCreateLink(googleMapsUrl, manualPlaceId);
+      setGoogleMapsUrl("");
+      setManualPlaceId("");
+      setShowManualPlaceIdInput(false);
+      setPlaceIdRetryCount(0);
+      setFeedbackMessage("New review QR link generated successfully.");
+    } catch (error) {
+      const message = error?.message || "Unable to generate QR link.";
+      const nextRetryCount = placeIdRetryCount + 1;
+      const remainingRetries = Math.max(MAX_PLACE_ID_RETRIES - nextRetryCount, 0);
+
+      if (/add place id manually|place id/i.test(message) && nextRetryCount < MAX_PLACE_ID_RETRIES) {
+        setPlaceIdRetryCount(nextRetryCount);
+        setFeedbackMessage(
+          `${message} Retry ${remainingRetries} more time(s) before manual Place ID option appears.`
+        );
+        return;
+      }
+
+      setFeedbackMessage(message);
+      setPlaceIdRetryCount(nextRetryCount);
+
+      if (/add place id manually|place id/i.test(message) && nextRetryCount >= MAX_PLACE_ID_RETRIES) {
+        setShowManualPlaceIdInput(true);
+      }
+    }
   };
 
   const copyReviewLink = async (url) => {
@@ -166,11 +197,44 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
             type="url"
             name="googleMapsUrl"
             value={googleMapsUrl}
-            onChange={(event) => setGoogleMapsUrl(event.target.value)}
+            onChange={(event) => {
+              setGoogleMapsUrl(event.target.value);
+              setPlaceIdRetryCount(0);
+              setShowManualPlaceIdInput(false);
+              setManualPlaceId("");
+            }}
             placeholder="https://maps.google.com/..."
             required
           />
         </label>
+
+        {showManualPlaceIdInput && (
+          <>
+            <label className="span-2">
+              Place ID (Manual Fallback)
+              <input
+                type="text"
+                name="manualPlaceId"
+                value={manualPlaceId}
+                onChange={(event) => setManualPlaceId(event.target.value)}
+                placeholder="ChIJ..."
+                required
+              />
+            </label>
+
+            <div className="span-2 inline-actions">
+              <a
+                className="btn btn-small btn-outline"
+                href={TEMP_PLACE_ID_FINDER_URL}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={14} />
+                Find Place ID Using URL
+              </a>
+            </div>
+          </>
+        )}
 
         <div className="span-2 inline-actions">
           <button

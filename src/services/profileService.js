@@ -363,6 +363,22 @@ export async function createReviewLink(payload) {
     }
   }
 
+  // Manual fallback: allow user-entered Place ID only when auto resolution failed.
+  if (!googlePlaceId) {
+    googlePlaceId = extractPlaceIdFromText(payload.manualPlaceId);
+    if (googlePlaceId) {
+      placeIdResolutionError = "";
+    }
+  }
+
+  // Hard requirement: QR links must always have a Place ID.
+  if (!googlePlaceId) {
+    const resolverMessage =
+      placeIdResolutionError ||
+      "Could not resolve Place ID automatically from the provided Google Maps URL.";
+    throw new Error(`${resolverMessage} Please add Place ID manually to generate QR.`);
+  }
+
   if (!googleReviewWriteUrl && googlePlaceId) {
     googleReviewWriteUrl =
       `https://search.google.com/local/writereview?placeid=${encodeURIComponent(googlePlaceId)}`;

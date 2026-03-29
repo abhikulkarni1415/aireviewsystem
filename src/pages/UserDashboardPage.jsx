@@ -106,7 +106,7 @@ function UserDashboardPage() {
     }
   };
 
-  const handleCreateLink = async (googleMapsUrl) => {
+  const handleCreateLink = async (googleMapsUrl, manualPlaceId = "") => {
     if (!user?.uid) {
       throw new Error("No user session found.");
     }
@@ -126,6 +126,7 @@ function UserDashboardPage() {
         businessLocation: profile?.businessLocation || "",
         productList: profile?.productList || [],
         googleMapsUrl,
+        manualPlaceId,
         planId: subscription.planId,
         durationMonths: subscription.durationMonths,
         subscriptionStartAt: subscription.subscriptionStartAt,
