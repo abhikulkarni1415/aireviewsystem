@@ -43,10 +43,19 @@ const app = express();
 const PORT = Number(process.env.PORT || 3001);
 
 // Parse allowed origins (comma-separated list)
-const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGIN || "http://localhost:5173")
+const configuredOrigins = String(process.env.ALLOWED_ORIGIN || "http://localhost:5173")
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
+
+// Keep local development friction-free when Vite picks a different port.
+const localDevOrigins = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175",
+];
+
+const ALLOWED_ORIGINS = Array.from(new Set([...configuredOrigins, ...localDevOrigins]));
 
 app.use(
   cors({
