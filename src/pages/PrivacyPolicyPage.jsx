@@ -13,7 +13,7 @@ function PrivacyPolicyPage() {
           When you sign up: your name, email, phone number, business name, location, and whatever business details you want to share (products, description, etc.).
         </p>
         <p>
-          When customers use VibeCheck: their optional name, rating, and review notes.
+          When customers use WordOnMap: their optional name, rating, and review notes.
         </p>
       </section>
 

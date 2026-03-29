@@ -1,6 +1,6 @@
-# VibeCheck
+# WordOnMap
 
-AI-based Google review system built with React + Vite, designed for local businesses and multi-store operators.
+AI-powered Google review growth system built with React + Vite for local businesses and multi-store operators.
 
 ## Features Implemented
 

@@ -34,6 +34,10 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
   const qrBusinessName =
     String(profile?.businessName || latestLink?.businessName || "Business Name").trim() ||
     "Business Name";
+  const qrBrandDomain =
+    typeof window === "undefined"
+      ? "wordonmap.app"
+      : String(window.location.host || "wordonmap.app").replace(/^www\./i, "");
 
   const handleCreateLink = async (event) => {
     event.preventDefault();
@@ -108,9 +112,9 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
         const topContentHeight = 110;
         const qrTopGap = 20;
         const businessNameHeight = 48;
-        const headingLine1 = "VibeCheck";
-        const headingLine2 = "Create AI Generate Review System";
-        const headingLine3 = "VibeCheck.in";
+        const headingLine1 = "WordOnMap";
+        const headingLine2 = "AI Google Review Insights";
+        const headingLine3 = qrBrandDomain;
         const safeBusinessName = qrBusinessName.slice(0, 48);
 
         const canvas = document.createElement("canvas");
@@ -127,19 +131,19 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
         context.fillStyle = "#ffffff";
         context.fillRect(0, 0, canvas.width, canvas.height);
 
-        context.fillStyle = "#0f6d5b";
+          context.fillStyle = "#145DA8";
         context.textAlign = "center";
         context.textBaseline = "middle";
 
-  context.font = "700 36px 'Fraunces', serif";
+        context.font = "700 34px 'Fraunces', serif";
   context.fillText(headingLine1, canvas.width / 2, 34);
 
   context.font = "600 18px 'Space Grotesk', sans-serif";
-  context.fillStyle = "#1d2327";
+        context.fillStyle = "#162336";
   context.fillText(headingLine2, canvas.width / 2, 64);
 
   context.font = "600 16px 'Space Grotesk', sans-serif";
-  context.fillStyle = "#4e5d67";
+        context.fillStyle = "#5C6880";
   context.fillText(headingLine3, canvas.width / 2, 90);
 
   const qrX = Math.round((canvas.width - image.width) / 2);
@@ -147,13 +151,13 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
   context.drawImage(image, qrX, qrY);
 
   context.font = "700 22px 'Space Grotesk', sans-serif";
-  context.fillStyle = "#0f6d5b";
+  context.fillStyle = "#0B3F78";
   context.fillText(safeBusinessName, canvas.width / 2, qrY + image.height + 28);
 
         const downloadUrl = canvas.toDataURL("image/png");
         const anchor = document.createElement("a");
         anchor.href = downloadUrl;
-        anchor.download = `${latestLink.slug}-vibecheck-qr.png`;
+        anchor.download = `${latestLink.slug}-wordonmap-qr.png`;
         anchor.click();
 
         URL.revokeObjectURL(blobUrl);
@@ -253,9 +257,9 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
       {latestLink && (
         <section className="qr-highlight">
           <div className="qr-block" ref={qrBlockRef}>
-            <p className="qr-title">VibeCheck</p>
-            <p className="qr-tagline">Create AI Generate Review System</p>
-            <p className="qr-domain">VibeCheck.in</p>
+            <p className="qr-title">WordOnMap</p>
+            <p className="qr-tagline">AI Google Review Insights</p>
+            <p className="qr-domain">{qrBrandDomain}</p>
             <div className="qr-gap" />
             <QRCodeSVG value={`${window.location.origin}/r/${latestLink.slug}`} size={160} />
             <p className="qr-business-name">{qrBusinessName}</p>

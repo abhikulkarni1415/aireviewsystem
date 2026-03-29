@@ -1,6 +1,7 @@
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import BrandMark from "../common/BrandMark";
 import { useAuth } from "../../context/AuthContext";
 import { navLinks } from "../../data/landingData";
 import { isFirebaseEnabled } from "../../services/firebase";
@@ -27,11 +28,7 @@ function MainNavbar() {
       )}
       <div className="container main-nav">
         <Link to="/" className="brand-lockup" onClick={closeMenu}>
-          <span className="brand-badge">VC</span>
-          <div>
-            <p className="brand-name">VibeCheck</p>
-            <p className="brand-subtext">Smart Review Engine</p>
-          </div>
+          <BrandMark className="brand-badge" />
         </Link>
 
         <button

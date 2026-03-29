@@ -1,16 +1,18 @@
 @import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
 
 :root {
-  --bg: #f7f1e6;
-  --surface: rgba(255, 255, 255, 0.82);
-  --surface-strong: #fffdf8;
-  --ink: #1d2327;
-  --muted: #4e5d67;
-  --line: rgba(29, 35, 39, 0.12);
-  --primary: #0f6d5b;
+  --bg: #f5f8fc;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-strong: #ffffff;
+  --ink: #162336;
+  --muted: #5c6880;
+  --line: rgba(20, 93, 168, 0.12);
+  --primary: #145da8;
+  --primary-deep: #0b3f78;
   --primary-ink: #ffffff;
-  --accent: #f48c3d;
-  --shadow: 0 16px 42px rgba(21, 32, 38, 0.12);
+  --accent: #f28c28;
+  --accent-soft: #f7b457;
+  --shadow: 0 18px 44px rgba(12, 49, 91, 0.12);
   --radius: 18px;
 }
 
@@ -29,9 +31,9 @@ body {
   color: var(--ink);
   font-family: "Space Grotesk", sans-serif;
   background:
-    radial-gradient(circle at 15% 8%, rgba(255, 184, 96, 0.35), transparent 36%),
-    radial-gradient(circle at 82% 24%, rgba(27, 185, 145, 0.22), transparent 34%),
-    linear-gradient(160deg, #fff6e8 0%, #f7f1e6 38%, #eaf4f2 100%);
+    radial-gradient(circle at 16% 10%, rgba(242, 140, 40, 0.16), transparent 30%),
+    radial-gradient(circle at 82% 18%, rgba(45, 127, 225, 0.16), transparent 30%),
+    linear-gradient(180deg, #ffffff 0%, #f5f8fc 55%, #edf4fb 100%);
 }
 
 h1,
@@ -86,11 +88,27 @@ button {
 
 .kicker {
   margin-bottom: 0.8rem;
-  color: var(--primary);
+  color: var(--primary-deep);
   font-size: 0.78rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   font-weight: 600;
+}
+
+.hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  border: 1px solid rgba(20, 93, 168, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--primary-deep);
+  padding: 0.45rem 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  box-shadow: 0 10px 30px rgba(12, 49, 91, 0.06);
 }
 
 .small-note {
@@ -114,9 +132,9 @@ button {
 
 .success-text,
 .feedback-text {
-  border: 1px solid rgba(26, 118, 96, 0.28);
-  color: #164f42;
-  background: rgba(162, 235, 212, 0.34);
+  border: 1px solid rgba(20, 93, 168, 0.22);
+  color: #0b3f78;
+  background: rgba(208, 228, 253, 0.45);
 }
 
 .btn {
@@ -142,9 +160,9 @@ button {
 }
 
 .btn-primary {
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--primary-deep), var(--primary));
   color: var(--primary-ink);
-  box-shadow: 0 10px 18px rgba(16, 104, 87, 0.27);
+  box-shadow: 0 12px 24px rgba(20, 93, 168, 0.24);
 }
 
 .btn-outline {
@@ -155,7 +173,7 @@ button {
 .btn-ghost {
   border-color: transparent;
   color: var(--primary);
-  background: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.62);
 }
 
 .btn-success {
@@ -174,15 +192,15 @@ button {
   top: 0;
   z-index: 10;
   backdrop-filter: blur(10px);
-  background: rgba(247, 241, 230, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   border-bottom: 1px solid var(--line);
 }
 
 .demo-banner {
   text-align: center;
   font-size: 0.82rem;
-  background: rgba(244, 140, 61, 0.19);
-  color: #7a4318;
+  background: rgba(242, 140, 40, 0.16);
+  color: #8a4e12;
   padding: 0.35rem 0.6rem;
 }
 
@@ -201,24 +219,29 @@ button {
 }
 
 .brand-badge {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #0f6d5b, #2ea089);
-  color: #fff;
-  font-size: 0.86rem;
-  font-weight: 700;
+  width: 160px;
+  height: 46px;
+  display: inline-flex;
+}
+
+.brand-mark {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 14px rgba(20, 93, 168, 0.18));
 }
 
 .brand-name {
+  font-size: 1rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .brand-subtext {
   color: var(--muted);
   font-size: 0.83rem;
+  letter-spacing: 0.02em;
 }
 
 .menu-toggle {
@@ -248,12 +271,12 @@ button {
 .nav-item.active,
 .nav-item:hover {
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(20, 93, 168, 0.08);
 }
 
 .hero-section {
-  padding-top: 3rem;
-  padding-bottom: 2rem;
+  padding-top: 3.4rem;
+  padding-bottom: 2.4rem;
 }
 
 .hero-grid {
@@ -263,7 +286,7 @@ button {
 }
 
 .hero-grid-simple {
-  max-width: 700px;
+  max-width: 760px;
 }
 
 .hero-grid h1 {
@@ -382,7 +405,7 @@ button {
   height: 48px;
   border-radius: 12px;
   color: var(--primary);
-  background: rgba(15, 109, 91, 0.15);
+  background: rgba(20, 93, 168, 0.12);
   margin-bottom: 1rem;
   margin-left: 0.5rem;
 }
@@ -452,15 +475,15 @@ button {
 }
 
 .cta-band {
-  background: linear-gradient(135deg, rgba(15, 109, 91, 0.95), rgba(15, 109, 91, 0.85));
+  background: linear-gradient(135deg, rgba(11, 63, 120, 0.97), rgba(20, 93, 168, 0.95));
   border-radius: 16px;
   padding: 2.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 2rem;
-  border: 1px solid rgba(15, 109, 91, 0.3);
-  box-shadow: 0 8px 24px rgba(15, 109, 91, 0.15);
+  border: 1px solid rgba(45, 127, 225, 0.28);
+  box-shadow: 0 14px 30px rgba(12, 49, 91, 0.22);
 }
 
 .cta-band > div {
@@ -484,7 +507,7 @@ button {
 .main-footer {
   margin-top: 2.5rem;
   border-top: 1px solid var(--line);
-  background: rgba(27, 38, 47, 0.96);
+  background: linear-gradient(180deg, #0d2545 0%, #091a31 100%);
   color: #f2f5f7;
 }
 
@@ -596,7 +619,7 @@ button {
 .form-grid input:focus,
 .form-grid select:focus,
 .form-grid textarea:focus {
-  outline: 2px solid rgba(15, 109, 91, 0.28);
+  outline: 2px solid rgba(20, 93, 168, 0.28);
   border-color: transparent;
 }
 
@@ -629,7 +652,7 @@ button {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow:
-    0 24px 56px rgba(15, 109, 91, 0.11),
+    0 24px 56px rgba(20, 93, 168, 0.11),
     0 4px 14px rgba(21, 32, 38, 0.07);
   padding: 2.2rem 2rem 1.8rem;
   display: grid;
@@ -647,17 +670,9 @@ button {
 
 .auth-brand-badge {
   flex-shrink: 0;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #0f6d5b, #18a187);
-  color: #fff;
-  font-family: "Fraunces", serif;
-  font-size: 1.35rem;
-  font-weight: 700;
-  box-shadow: 0 8px 18px rgba(15, 109, 91, 0.28);
+  width: 52px;
+  height: 52px;
+  display: inline-flex;
 }
 
 .auth-card-title {
@@ -678,9 +693,9 @@ button {
 
 .auth-demo-note {
   font-size: 0.82rem;
-  color: #7a4318;
-  background: rgba(244, 140, 61, 0.14);
-  border: 1px solid rgba(244, 140, 61, 0.3);
+  color: #8a4e12;
+  background: rgba(242, 140, 40, 0.14);
+  border: 1px solid rgba(242, 140, 40, 0.3);
   border-radius: 10px;
   padding: 0.55rem 0.8rem;
 }
@@ -710,7 +725,7 @@ button {
 .auth-tab.active {
   background: #ffffff;
   color: var(--primary);
-  box-shadow: 0 2px 8px rgba(15, 109, 91, 0.13);
+  box-shadow: 0 2px 8px rgba(20, 93, 168, 0.13);
 }
 
 /* ── Method pills ── */
@@ -737,16 +752,16 @@ button {
 }
 
 .auth-method-pill:hover:not(.active) {
-  border-color: rgba(15, 109, 91, 0.3);
-  background: rgba(193, 239, 227, 0.22);
+  border-color: rgba(20, 93, 168, 0.28);
+  background: rgba(217, 233, 252, 0.55);
   color: var(--ink);
 }
 
 .auth-method-pill.active {
   border-color: var(--primary);
-  background: rgba(193, 239, 227, 0.5);
+  background: rgba(217, 233, 252, 0.82);
   color: var(--primary);
-  box-shadow: 0 2px 8px rgba(15, 109, 91, 0.15);
+  box-shadow: 0 2px 8px rgba(20, 93, 168, 0.15);
 }
 
 /* ── Form fields ── */
@@ -783,8 +798,8 @@ button {
 }
 
 .auth-input-wrap input:focus {
-  border-color: rgba(15, 109, 91, 0.55);
-  box-shadow: 0 0 0 3px rgba(15, 109, 91, 0.1);
+  border-color: rgba(20, 93, 168, 0.55);
+  box-shadow: 0 0 0 3px rgba(20, 93, 168, 0.1);
   background: #fff;
 }
 
@@ -819,8 +834,8 @@ button {
 }
 
 .auth-plain-input:focus {
-  border-color: rgba(15, 109, 91, 0.55);
-  box-shadow: 0 0 0 3px rgba(15, 109, 91, 0.1);
+  border-color: rgba(20, 93, 168, 0.55);
+  box-shadow: 0 0 0 3px rgba(20, 93, 168, 0.1);
   background: #fff;
 }
 
@@ -831,15 +846,15 @@ button {
   padding: 0.82rem 1rem;
   font-size: 1rem;
   border-radius: 12px;
-  background: linear-gradient(135deg, #0f6d5b 0%, #18a187 100%);
+  background: linear-gradient(135deg, #0b3f78 0%, #145da8 100%);
   color: #fff;
-  box-shadow: 0 10px 28px rgba(15, 109, 91, 0.3);
+  box-shadow: 0 10px 28px rgba(20, 93, 168, 0.3);
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
 .auth-submit-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 14px 34px rgba(15, 109, 91, 0.36);
+  box-shadow: 0 14px 34px rgba(20, 93, 168, 0.36);
 }
 
 /* ── Google button ── */
@@ -940,9 +955,9 @@ button {
 
 .toggle-btn.active,
 .method-chip.active {
-  border-color: rgba(15, 109, 91, 0.45);
+  border-color: rgba(20, 93, 168, 0.45);
   color: var(--primary);
-  background: rgba(193, 239, 227, 0.66);
+  background: rgba(217, 233, 252, 0.82);
 }
 
 .dashboard-layout {
@@ -1082,7 +1097,7 @@ button {
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: 0.01em;
-  color: var(--primary);
+  color: var(--primary-deep);
 }
 
 .qr-tagline {
@@ -1096,7 +1111,7 @@ button {
 .qr-domain {
   font-size: 0.84rem;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--primary);
 }
 
 .qr-gap {
@@ -1107,7 +1122,7 @@ button {
   margin-top: 0.35rem;
   font-size: 0.95rem;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--primary-deep);
   text-align: center;
 }
 
@@ -1146,9 +1161,9 @@ button {
 
 .payment-log {
   margin-top: 0.9rem;
-  border: 1px dashed rgba(15, 109, 91, 0.45);
+  border: 1px dashed rgba(20, 93, 168, 0.38);
   border-radius: 12px;
-  background: rgba(207, 248, 237, 0.56);
+  background: rgba(223, 236, 252, 0.72);
   padding: 0.7rem;
   display: grid;
   gap: 0.25rem;
@@ -1189,8 +1204,8 @@ button {
   display: grid;
   place-items: center;
   background:
-    radial-gradient(circle at 22% 0%, rgba(244, 140, 61, 0.2), transparent 40%),
-    linear-gradient(130deg, #fef6ea 0%, #edf7f4 100%);
+    radial-gradient(circle at 22% 0%, rgba(242, 140, 40, 0.18), transparent 38%),
+    linear-gradient(130deg, #fbfdff 0%, #edf4fb 100%);
 }
 
 .review-card {
@@ -1231,9 +1246,9 @@ button {
 }
 
 .rating-chip.active {
-  border-color: rgba(244, 140, 61, 0.55);
-  color: #8a4a17;
-  background: rgba(255, 224, 187, 0.72);
+  border-color: rgba(242, 140, 40, 0.5);
+  color: #8a4e12;
+  background: rgba(255, 229, 197, 0.82);
 }
 
 /* Multi-step review form styles */
@@ -1272,7 +1287,7 @@ button {
 .form-textarea:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(15, 109, 91, 0.1);
+  box-shadow: 0 0 0 3px rgba(20, 93, 168, 0.1);
 }
 
 .form-textarea {

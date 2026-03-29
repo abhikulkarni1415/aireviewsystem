@@ -1,6 +1,7 @@
 import { Eye, EyeOff, Lock, Mail, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import BrandMark from "../components/common/BrandMark";
 import { useAuth } from "../context/AuthContext";
 import { isFirebaseEnabled } from "../services/firebase";
 
@@ -353,15 +354,15 @@ function AuthPage() {
       <div className="auth-card">
         {/* ── Brand header ── */}
         <div className="auth-card-header">
-          <div className="auth-brand-badge">V</div>
+          <BrandMark className="auth-brand-badge" />
           <div>
             <h2 className="auth-card-title">
               {isSignupMode ? "Create your account" : "Welcome back"}
             </h2>
             <p className="auth-card-sub">
               {isSignupMode
-                ? "Join VibeCheck and start collecting AI-powered reviews"
-                : "Sign in to your AI review dashboard"}
+                ? "Join WordOnMap and launch a polished Google review workflow"
+                : "Sign in to manage your AI-powered review dashboard"}
             </p>
           </div>
         </div>

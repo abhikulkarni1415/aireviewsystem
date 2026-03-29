@@ -6,10 +6,12 @@ function HeroSection() {
     <section className="hero-section">
       <div className="container hero-grid-simple">
         <div>
-          <p className="kicker">Get More Google Reviews</p>
-          <h1>Get better reviews with AI and QR codes.</h1>
+          <p className="hero-pill">WordOnMap • AI Google Review Insights</p>
+          <p className="kicker">Turn Visits Into Google Reviews</p>
+          <h1>Professional review growth for local businesses with QR and AI.</h1>
           <p className="hero-copy">
-            Create a QR code your customers love, get smart review drafts, and post to Google in minutes.
+            WordOnMap helps stores capture feedback in the moment, guide customers with a clean
+            QR journey, and generate polished Google review drafts without adding friction.
           </p>
 
           <div className="hero-actions">

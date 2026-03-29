@@ -4,7 +4,9 @@ function AboutPage() {
       <h1>We help stores get better reviews. That's it.</h1>
 
       <p className="intro-text">
-        VibeCheck started because we got tired of watching small business owners pour time into asking for reviews—and still not getting them. We built a simpler way: a QR code customers actually like using, plus AI drafts the owner can edit.
+        WordOnMap started because local businesses needed a cleaner, more credible way to turn
+        everyday visits into Google reviews. We built a guided QR experience with AI-assisted
+        draft support so owners can grow reputation without awkward follow-up.
       </p>
 
       <section className="about-section">
@@ -29,7 +31,7 @@ function AboutPage() {
       </section>
 
       <section className="about-section">
-        <h2>Who uses VibeCheck</h2>
+        <h2>Who uses WordOnMap</h2>
         <p>
           Coffee shops, salons, clinics, restaurants, retail stores, and any business where a glowing review actually brings in customers. From single locations to growing chains, if you care about your Google rating, this is for you.
         </p>
