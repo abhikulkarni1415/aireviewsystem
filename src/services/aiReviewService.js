@@ -114,7 +114,7 @@ function createPrompt({ rating, isSatisfied, businessProfile, customerName, extr
   Rating: ${rating}/5
   Customer Name: ${customerName || "Not provided"}
   Extra Notes: ${extraNotes || "None"}
-  Constraints: 12-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, no emojis.
+  Constraints: 15-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, emojis with proper meaning.
   Output format: return only plain review sentence(s). Do not return React, JSX, HTML, JSON, markdown, labels, or code fences.`;
 }
 

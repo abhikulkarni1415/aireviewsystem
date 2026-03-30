@@ -25,6 +25,28 @@ function formatDate(timestamp) {
   return new Date(timestamp).toLocaleString();
 }
 
+const REQUIRED_PROFILE_FIELDS = [
+  ["fullName", "Full Name"],
+  ["email", "Email"],
+  ["phoneNumber", "Phone Number"],
+  ["businessName", "Business Name"],
+  ["businessDescription", "Business Description"],
+  ["businessLocation", "Business Location"],
+  ["productList", "Product List"],
+];
+
+function getMissingProfileFields(profile) {
+  return REQUIRED_PROFILE_FIELDS.filter(([fieldName]) => {
+    const value = profile?.[fieldName];
+
+    if (Array.isArray(value)) {
+      return value.length === 0;
+    }
+
+    return !String(value || "").trim();
+  }).map(([, label]) => label);
+}
+
 function UserDashboardPage() {
   const { user, profile, refreshProfile, updateProfileDetails } = useAuth();
 
@@ -93,6 +115,8 @@ function UserDashboardPage() {
     };
   }, [payments]);
 
+  const missingProfileFields = useMemo(() => getMissingProfileFields(profile), [profile]);
+
   const handleProfileSave = async (profileInput) => {
     setSavingProfile(true);
     setFeedbackMessage("");
@@ -111,6 +135,12 @@ function UserDashboardPage() {
   const handleCreateLink = async (googleMapsUrl, confirmedPlaceId = "", resolvedBusinessName = "", resolvedLocation = "") => {
     if (!user?.uid) {
       throw new Error("No user session found.");
+    }
+
+    if (missingProfileFields.length > 0) {
+      throw new Error(
+        `Complete your profile before generating a QR code. Missing: ${missingProfileFields.join(", ")}.`
+      );
     }
 
     setCreatingLink(true);
@@ -230,6 +260,7 @@ function UserDashboardPage() {
             onCreateLink={handleCreateLink}
             creating={creatingLink}
             subscriptionSummary={activeSubscription}
+            missingProfileFields={missingProfileFields}
           />
 
           <PaymentPanel

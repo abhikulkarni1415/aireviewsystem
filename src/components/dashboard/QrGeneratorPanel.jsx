@@ -23,7 +23,14 @@ function getPlaceIdForDisplay(linkItem) {
   return String(linkItem?.googlePlaceId || "").trim() || extractPlaceIdFromText(linkItem?.googleMapsUrl);
 }
 
-function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscriptionSummary }) {
+function QrGeneratorPanel({
+  profile,
+  links,
+  onCreateLink,
+  creating,
+  subscriptionSummary,
+  missingProfileFields = [],
+}) {
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [manualPlaceId, setManualPlaceId] = useState("");
   const [showManualPlaceIdInput, setShowManualPlaceIdInput] = useState(false);
@@ -34,6 +41,7 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
   const qrBlockRef = useRef(null);
 
   const latestLink = useMemo(() => links[0] || null, [links]);
+  const isProfileComplete = missingProfileFields.length === 0;
   const qrBusinessName =
     String(profile?.businessName || latestLink?.businessName || "Business Name").trim() ||
     "Business Name";
@@ -233,6 +241,12 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
         </p>
       )}
 
+      {!isProfileComplete && (
+        <p className="error-text">
+          Complete all profile fields before generating a QR code. Missing: {missingProfileFields.join(", ")}.
+        </p>
+      )}
+
       <form className="form-grid" onSubmit={handleResolveAndPreview}>
         <label className="span-2">
           Google Maps Store URL
@@ -283,7 +297,7 @@ function QrGeneratorPanel({ profile, links, onCreateLink, creating, subscription
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={resolving || creating || !subscriptionSummary}
+            disabled={resolving || creating || !subscriptionSummary || !isProfileComplete}
           >
             <QrCode size={16} />
             {resolving ? "Resolving Place ID..." : creating ? "Generating..." : "Create Review QR"}

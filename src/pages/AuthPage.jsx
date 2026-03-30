@@ -114,33 +114,17 @@ function AuthPage() {
     }));
   };
 
-  const requireBusinessProfile = ({ requireEmail = false } = {}) => {
+  const validateSignupInputs = ({ requireEmail = false, requirePhone = false } = {}) => {
     if (!formValues.fullName.trim()) {
       throw new Error("Please enter full name.");
     }
 
-    if (!formValues.phoneNumber.trim()) {
+    if (requirePhone && !formValues.phoneNumber.trim()) {
       throw new Error("Please enter phone number.");
     }
 
     if (requireEmail && !formValues.email.trim()) {
       throw new Error("Please enter email.");
-    }
-
-    if (!formValues.businessName.trim()) {
-      throw new Error("Please enter business name.");
-    }
-
-    if (!formValues.businessDescription.trim()) {
-      throw new Error("Please enter business description.");
-    }
-
-    if (!formValues.businessLocation.trim()) {
-      throw new Error("Please enter business location.");
-    }
-
-    if (!formValues.productList.trim()) {
-      throw new Error("Please enter product list.");
     }
   };
 
@@ -161,7 +145,7 @@ function AuthPage() {
 
     try {
       if (isSignupMode) {
-        requireBusinessProfile({ requireEmail: true });
+        validateSignupInputs({ requireEmail: true });
 
         if (!formValues.password.trim()) {
           throw new Error("Please enter password.");
@@ -190,12 +174,7 @@ function AuthPage() {
     setSubmitting(true);
 
     try {
-      if (isSignupMode) {
-        requireBusinessProfile({ requireEmail: false });
-        await loginWithGoogle(getProfilePayload());
-      } else {
-        await loginWithGoogle();
-      }
+      await loginWithGoogle();
 
       setSuccessMessage("Google authentication successful.");
       navigate("/dashboard");
@@ -218,7 +197,7 @@ function AuthPage() {
 
     try {
       if (isSignupMode) {
-        requireBusinessProfile({ requireEmail: false });
+        validateSignupInputs({ requirePhone: true });
       }
 
       const response = await requestPhoneOtp({
@@ -268,86 +247,6 @@ function AuthPage() {
       setSubmitting(false);
     }
   };
-
-  const renderBusinessFields = () => (
-    <>
-      <div className="auth-input-wrap">
-        <span className="auth-input-icon"><Mail size={16} /></span>
-        <input
-          type="text"
-          name="fullName"
-          value={formValues.fullName}
-          onChange={handleChange}
-          placeholder="Full name"
-          required={isSignupMode}
-        />
-      </div>
-
-      <div className="auth-input-wrap">
-        <span className="auth-input-icon"><Phone size={16} /></span>
-        <input
-          type="tel"
-          name="phoneNumber"
-          value={formValues.phoneNumber}
-          onChange={handleChange}
-          placeholder="+919876543210"
-          required={isSignupMode}
-        />
-      </div>
-
-      <div className="auth-input-wrap">
-        <span className="auth-input-icon"><Mail size={16} /></span>
-        <input
-          type="email"
-          name="email"
-          value={formValues.email}
-          onChange={handleChange}
-          placeholder="Email address"
-          required={isSignupMode && authMethod === "email"}
-        />
-      </div>
-
-      <input
-        className="auth-plain-input"
-        type="text"
-        name="businessName"
-        value={formValues.businessName}
-        onChange={handleChange}
-        placeholder="Business name"
-        required={isSignupMode}
-      />
-
-      <textarea
-        className="auth-plain-input"
-        name="businessDescription"
-        value={formValues.businessDescription}
-        onChange={handleChange}
-        placeholder="Business description"
-        rows={2}
-        required={isSignupMode}
-      />
-
-      <input
-        className="auth-plain-input"
-        type="text"
-        name="businessLocation"
-        value={formValues.businessLocation}
-        onChange={handleChange}
-        placeholder="Business location"
-        required={isSignupMode}
-      />
-
-      <input
-        className="auth-plain-input"
-        type="text"
-        name="productList"
-        value={formValues.productList}
-        onChange={handleChange}
-        placeholder="Products (e.g. Pizza, Pasta)"
-        required={isSignupMode}
-      />
-    </>
-  );
 
   return (
     <section className="auth-page-shell">
@@ -425,7 +324,33 @@ function AuthPage() {
         {/* ── Email form ── */}
         {authMethod === "email" && (
           <form className="auth-form" onSubmit={handleEmailAuth}>
-            {isSignupMode && renderBusinessFields()}
+            {isSignupMode && (
+              <>
+                <div className="auth-input-wrap">
+                  <span className="auth-input-icon"><Mail size={16} /></span>
+                  <input
+                    type="text"
+                    name="fullName"
+                    value={formValues.fullName}
+                    onChange={handleChange}
+                    placeholder="Full name"
+                    required
+                  />
+                </div>
+
+                <div className="auth-input-wrap">
+                  <span className="auth-input-icon"><Mail size={16} /></span>
+                  <input
+                    type="email"
+                    name="email"
+                    value={formValues.email}
+                    onChange={handleChange}
+                    placeholder="Email address"
+                    required
+                  />
+                </div>
+              </>
+            )}
 
             {!isSignupMode && (
               <>
@@ -494,7 +419,33 @@ function AuthPage() {
         {/* ── Phone / OTP form ── */}
         {authMethod === "phone" && (
           <div className="auth-form">
-            {isSignupMode && renderBusinessFields()}
+            {isSignupMode && (
+              <>
+                <div className="auth-input-wrap">
+                  <span className="auth-input-icon"><Mail size={16} /></span>
+                  <input
+                    type="text"
+                    name="fullName"
+                    value={formValues.fullName}
+                    onChange={handleChange}
+                    placeholder="Full name"
+                    required
+                  />
+                </div>
+
+                <div className="auth-input-wrap">
+                  <span className="auth-input-icon"><Phone size={16} /></span>
+                  <input
+                    type="tel"
+                    name="phoneNumber"
+                    value={formValues.phoneNumber}
+                    onChange={handleChange}
+                    placeholder="+919876543210"
+                    required
+                  />
+                </div>
+              </>
+            )}
 
             {!isSignupMode && (
               <div className="auth-input-wrap">
@@ -554,7 +505,11 @@ function AuthPage() {
         {/* ── Google ── */}
         {authMethod === "google" && (
           <div className="auth-form">
-            {isSignupMode && renderBusinessFields()}
+            {isSignupMode && (
+              <p className="auth-hint">
+                Continue with Google. Your name and email will be taken from your Google account.
+              </p>
+            )}
 
             <button
               type="button"

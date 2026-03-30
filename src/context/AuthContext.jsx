@@ -139,15 +139,31 @@ export function AuthProvider({ children }) {
     const nextUser = await signInWithGoogleProvider();
     let loadedProfile = await loadProfileForUser(nextUser);
 
-    if (profileInput) {
+    const nextProfileInput = {
+      ...loadedProfile,
+      ...profileInput,
+      fullName:
+        profileInput?.fullName ||
+        loadedProfile?.fullName ||
+        nextUser.displayName ||
+        "",
+      email:
+        profileInput?.email ||
+        loadedProfile?.email ||
+        nextUser.email ||
+        "",
+      phoneNumber:
+        profileInput?.phoneNumber ||
+        loadedProfile?.phoneNumber ||
+        nextUser.phoneNumber ||
+        "",
+    };
+
+    if (nextProfileInput.fullName || nextProfileInput.email || nextProfileInput.phoneNumber) {
       try {
         loadedProfile = await withTimeout(
           saveUserProfile(nextUser.uid, {
-            ...loadedProfile,
-            ...profileInput,
-            fullName: profileInput.fullName || nextUser.displayName || "",
-            email: profileInput.email || nextUser.email || "",
-            phoneNumber: profileInput.phoneNumber || nextUser.phoneNumber || "",
+            ...nextProfileInput,
           })
         );
         syncDemoSessionProfile(loadedProfile);
@@ -157,8 +173,7 @@ export function AuthProvider({ children }) {
         }
 
         loadedProfile = {
-          ...loadedProfile,
-          ...profileInput,
+          ...nextProfileInput,
           uid: nextUser.uid,
         };
       }
