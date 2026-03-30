@@ -5,6 +5,7 @@ import { resolveGooglePlaceId } from "../../services/profileService";
 
 const TEMP_PLACE_ID_FINDER_URL = "http://localhost:5175";
 const MAX_PLACE_ID_RETRIES = 3;
+const PUBLIC_APP_URL = String(import.meta.env.VITE_PUBLIC_APP_URL || "https://wordonmap.com").replace(/\/$/, "");
 
 function formatDate(timestamp) {
   if (!timestamp) {
@@ -21,6 +22,10 @@ function extractPlaceIdFromText(value) {
 
 function getPlaceIdForDisplay(linkItem) {
   return String(linkItem?.googlePlaceId || "").trim() || extractPlaceIdFromText(linkItem?.googleMapsUrl);
+}
+
+function buildReviewPageUrl(slug) {
+  return `${PUBLIC_APP_URL}/r/${slug}`;
 }
 
 function QrGeneratorPanel({
@@ -45,10 +50,9 @@ function QrGeneratorPanel({
   const qrBusinessName =
     String(profile?.businessName || latestLink?.businessName || "Business Name").trim() ||
     "Business Name";
-  const qrBrandDomain =
-    typeof window === "undefined"
-      ? "wordonmap.app"
-      : String(window.location.host || "wordonmap.app").replace(/^www\./i, "");
+  const qrBrandDomain = String(PUBLIC_APP_URL)
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "");
 
   const handleResolveAndPreview = async (event) => {
     event.preventDefault();
@@ -360,7 +364,7 @@ function QrGeneratorPanel({
             <p className="qr-tagline">AI Google Review Insights</p>
             <p className="qr-domain">{qrBrandDomain}</p>
             <div className="qr-gap" />
-            <QRCodeSVG value={`${window.location.origin}/r/${latestLink.slug}`} size={160} />
+            <QRCodeSVG value={buildReviewPageUrl(latestLink.slug)} size={160} />
             <p className="qr-business-name">{qrBusinessName}</p>
           </div>
 
@@ -373,12 +377,12 @@ function QrGeneratorPanel({
             {latestLink.placeIdResolutionError && !getPlaceIdForDisplay(latestLink) ? (
               <p className="error-text">{latestLink.placeIdResolutionError}</p>
             ) : null}
-            <p className="mono-text">{`${window.location.origin}/r/${latestLink.slug}`}</p>
+            <p className="mono-text">{buildReviewPageUrl(latestLink.slug)}</p>
             <div className="inline-actions">
               <button
                 type="button"
                 className="btn btn-small btn-outline"
-                onClick={() => copyReviewLink(`${window.location.origin}/r/${latestLink.slug}`)}
+                onClick={() => copyReviewLink(buildReviewPageUrl(latestLink.slug))}
               >
                 <Copy size={14} />
                 Copy Link
@@ -393,7 +397,7 @@ function QrGeneratorPanel({
               </button>
               <a
                 className="btn btn-small btn-ghost"
-                href={`${window.location.origin}/r/${latestLink.slug}`}
+                href={buildReviewPageUrl(latestLink.slug)}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -429,7 +433,7 @@ function QrGeneratorPanel({
                 <button
                   type="button"
                   className="btn btn-small btn-outline"
-                  onClick={() => copyReviewLink(`${window.location.origin}/r/${linkItem.slug}`)}
+                  onClick={() => copyReviewLink(buildReviewPageUrl(linkItem.slug))}
                 >
                   <Copy size={14} />
                   Copy

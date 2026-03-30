@@ -1151,6 +1151,13 @@ button {
   font-size: 0.85rem;
 }
 
+.feedback-review-text {
+  margin-top: 0.35rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .qr-highlight {
   margin-top: 0.95rem;
   display: grid;

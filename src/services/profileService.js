@@ -651,6 +651,45 @@ export async function saveReviewSubmission(payload) {
   return reviewSubmission;
 }
 
+export async function saveLowRatingFeedback(payload) {
+  requireFirebase();
+
+  const lowRatingFeedback = {
+    id: createLocalId("feedback"),
+    slug: payload.slug,
+    ownerUid: payload.ownerUid,
+    rating: Number(payload.rating),
+    reviewText: String(payload.reviewText || "").trim(),
+    customerName: String(payload.customerName || "").trim(),
+    extraNotes: String(payload.extraNotes || "").trim(),
+    createdAt: Date.now(),
+  };
+
+  try {
+    await setDoc(doc(db, "lowRatingFeedback", lowRatingFeedback.id), lowRatingFeedback);
+  } catch (error) {
+    throw normalizeFirestoreError(error, "Unable to save low rating feedback in Firebase.");
+  }
+
+  return lowRatingFeedback;
+}
+
+export async function getLowRatingFeedbackByOwner(ownerUid) {
+  requireFirebase();
+
+  if (!ownerUid || typeof ownerUid !== "string") {
+    return [];
+  }
+
+  try {
+    const q = query(collection(db, "lowRatingFeedback"), where("ownerUid", "==", ownerUid));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map((doc) => ({ ...doc.data() }));
+  } catch (error) {
+    throw normalizeFirestoreError(error, "Unable to load low rating feedback from Firebase.");
+  }
+}
+
 export async function resolveGooglePlaceId({ googleMapsUrl, businessName, businessLocation, manualPlaceId = "" }) {
   let placeId = "";
   let error = "";

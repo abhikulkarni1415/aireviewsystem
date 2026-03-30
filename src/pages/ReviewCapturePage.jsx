@@ -8,6 +8,7 @@ import {
   getUserProfile,
   incrementReviewLinkClick,
   isReviewLinkExpired,
+  saveLowRatingFeedback,
 } from "../services/profileService";
 
 const TEMP_GOOGLE_REVIEW_URL =
@@ -77,6 +78,8 @@ function ReviewCapturePage() {
   const [generating, setGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
 
   // Load review page data
   useEffect(() => {
@@ -203,6 +206,34 @@ function ReviewCapturePage() {
       return;
     }
 
+    // Check rating - if less than 3, save as feedback instead
+    if (rating < 3) {
+      setErrorMessage("");
+      setStatusMessage("");
+      setSubmitting(true);
+
+      try {
+        await saveLowRatingFeedback({
+          slug,
+          ownerUid: reviewLink.ownerUid,
+          rating,
+          reviewText,
+          extraNotes,
+        });
+
+        setFeedbackSubmitted(true);
+        setStatusMessage(
+          "We appreciate you taking the time to share your feedback. We sincerely apologize for any inconvenience you experienced. Your valuable input helps us improve our services, and we commit to addressing your concerns. We will work diligently to ensure a better experience for you in the future."
+        );
+      } catch (error) {
+        setErrorMessage(error.message || "Unable to save your feedback. Please try again.");
+      } finally {
+        setSubmitting(false);
+      }
+
+      return;
+    }
+
     setErrorMessage("");
     setStatusMessage("");
 
@@ -275,6 +306,17 @@ function ReviewCapturePage() {
     );
   }
 
+  if (feedbackSubmitted) {
+    return (
+      <section className="review-page-shell">
+        <div className="review-card">
+          <h2>Thank you for submitting your review</h2>
+          <p className="success-text">{statusMessage}</p>
+        </div>
+      </section>
+    );
+  }
+
   // Rating and review
   return (
     <section className="review-page-shell">
@@ -333,7 +375,7 @@ function ReviewCapturePage() {
             <button
               className="btn btn-outline"
               onClick={generateReview}
-              disabled={generating}
+              disabled={generating || feedbackSubmitted}
             >
               <WandSparkles size={16} />
               {generating ? "Generating..." : "Generate with AI"}
@@ -342,7 +384,7 @@ function ReviewCapturePage() {
             <button
               className={`btn ${copied ? "btn-success" : "btn-outline"}`}
               onClick={handleCopyReview}
-              disabled={!reviewText.trim()}
+              disabled={!reviewText.trim() || feedbackSubmitted}
             >
               {copied ? (
                 <>
@@ -360,15 +402,17 @@ function ReviewCapturePage() {
             <button
               className="btn btn-primary"
               onClick={handleOpenGoogleReview}
-              disabled={!reviewText.trim()}
+              disabled={!reviewText.trim() || submitting || feedbackSubmitted}
             >
-              Open Google Review
-              <ExternalLink size={16} />
+              {submitting ? "Submitting..." : rating < 3 ? "Submit Feedback" : "Open Google Review"}
+              {rating >= 3 && <ExternalLink size={16} />}
             </button>
           </div>
 
           <p className="form-info">
-            Your review will be copied to your clipboard and the Google review page will open. Click the comment box and paste.
+            {rating < 3
+              ? "Your feedback will be saved securely. We take all feedback seriously and use it to improve."
+              : "Your review will be copied to your clipboard and the Google review page will open. Click the comment box and paste."}
           </p>
 
         </div>

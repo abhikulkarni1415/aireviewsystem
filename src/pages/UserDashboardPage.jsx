@@ -9,6 +9,7 @@ import {
   getReviewLinksByOwner,
   getSubmissionsByOwner,
   updateReviewLinksSubscription,
+  getLowRatingFeedbackByOwner,
 } from "../services/profileService";
 import {
   getActiveSubscriptionFromPayments,
@@ -57,6 +58,7 @@ function UserDashboardPage() {
 
   const [links, setLinks] = useState([]);
   const [submissions, setSubmissions] = useState([]);
+  const [lowRatingFeedback, setLowRatingFeedback] = useState([]);
   const [payments, setPayments] = useState([]);
   const [latestPayment, setLatestPayment] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState("");
@@ -71,15 +73,17 @@ function UserDashboardPage() {
       setFeedbackMessage("");
 
       try {
-        const [ownerLinks, ownerSubmissions, ownerPayments] = await Promise.all([
+        const [ownerLinks, ownerSubmissions, ownerPayments, ownerFeedback] = await Promise.all([
           getReviewLinksByOwner(user.uid),
           getSubmissionsByOwner(user.uid),
           listOwnerPayments(user.uid),
+          getLowRatingFeedbackByOwner(user.uid),
         ]);
 
         setLinks(ownerLinks);
         setSubmissions(ownerSubmissions);
         setPayments(ownerPayments);
+        setLowRatingFeedback(ownerFeedback);
       } catch (error) {
         setFeedbackMessage(error.message || "Unable to load dashboard data from Firebase.");
       } finally {
@@ -293,6 +297,32 @@ function UserDashboardPage() {
               </div>
             )}
           </article>
+
+          {lowRatingFeedback.length > 0 && (
+            <article className="card-block">
+              <div className="card-heading-row">
+                <div>
+                  <p className="kicker">Low Rating Feedback</p>
+                  <h3>Customer feedback (ratings 1-2)</h3>
+                </div>
+              </div>
+
+              <div className="mini-table">
+                {lowRatingFeedback.slice(0, 8).map((feedback) => (
+                  <div className="mini-table-row" key={feedback.id}>
+                    <div>
+                      <p className="table-main">{feedback.customerName || "Anonymous Customer"}</p>
+                      <p className="table-sub">Rating: {feedback.rating}/5</p>
+                      <p className="table-sub feedback-review-text">
+                        {feedback.reviewText || "No review text provided."}
+                      </p>
+                    </div>
+                    <p className="table-sub">{formatDate(feedback.createdAt)}</p>
+                  </div>
+                ))}
+              </div>
+            </article>
+          )}
 
           <article className="card-block">
             <div className="card-heading-row">

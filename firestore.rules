@@ -39,6 +39,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /lowRatingFeedback/{feedbackId} {
+      // Public create lets unauthenticated customers submit low-rating feedback from QR flow.
+      allow create: if true;
+      allow read: if isOwner(resource.data.ownerUid) || isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     match /payments/{paymentId} {
       allow create: if (isSignedIn() && request.resource.data.ownerUid == request.auth.uid) || isAdmin();
       allow read, update, delete: if isOwner(resource.data.ownerUid) || isAdmin();

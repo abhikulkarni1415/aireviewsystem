@@ -1,4 +1,3 @@
-import { Eye, EyeOff, Lock, Mail, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import BrandMark from "../components/common/BrandMark";
@@ -28,64 +27,17 @@ function GoogleLogo() {
   );
 }
 
-const defaultFormValues = {
-  fullName: "",
-  phoneNumber: "",
-  email: "",
-  password: "",
-  businessName: "",
-  businessDescription: "",
-  businessLocation: "",
-  productList: "",
-};
-
-function resolveAuthErrorMessage(error, fallbackMessage) {
-  const errorCode = typeof error?.code === "string" ? error.code : "";
-
-  if (errorCode === "auth/invalid-phone-number") {
-    return "Invalid phone number format. Use +919876543210 (country code required).";
-  }
-
-  if (errorCode === "auth/missing-phone-number") {
-    return "Phone number is required. Use format like +919876543210.";
-  }
-
-  if (errorCode === "auth/too-many-requests") {
-    return "Too many OTP requests. Please wait a few minutes and try again.";
-  }
-
-  if (errorCode === "auth/invalid-verification-code") {
-    return "Invalid OTP code. Please re-check the code and try again.";
-  }
-
-  return error?.message || fallbackMessage;
-}
-
 function AuthPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const mode = searchParams.get("mode") === "signup" ? "signup" : "login";
   const isSignupMode = mode === "signup";
 
-  const [authMethod, setAuthMethod] = useState("email");
-  const [formValues, setFormValues] = useState(defaultFormValues);
-  const [otpCode, setOtpCode] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [debugOtpCode, setDebugOtpCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
 
-  const {
-    user,
-    loading,
-    confirmPhoneOtp,
-    loginWithEmail,
-    loginWithGoogle,
-    registerWithEmail,
-    requestPhoneOtp,
-  } = useAuth();
+  const { user, loading, loginWithGoogle } = useAuth();
 
   useEffect(() => {
     if (!loading && user) {
@@ -100,74 +52,18 @@ function AuthPage() {
 
   const setMode = (nextMode) => {
     clearMessages();
-    setOtpCode("");
-    setOtpSent(false);
-    setDebugOtpCode("");
     setSearchParams({ mode: nextMode });
   };
 
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-    setFormValues((previousState) => ({
-      ...previousState,
-      [name]: value,
-    }));
-  };
+  function resolveAuthErrorMessage(error, fallbackMessage) {
+    const errorCode = typeof error?.code === "string" ? error.code : "";
 
-  const validateSignupInputs = ({ requireEmail = false, requirePhone = false } = {}) => {
-    if (!formValues.fullName.trim()) {
-      throw new Error("Please enter full name.");
+    if (errorCode === "auth/too-many-requests") {
+      return "Too many login attempts. Please wait a few minutes and try again.";
     }
 
-    if (requirePhone && !formValues.phoneNumber.trim()) {
-      throw new Error("Please enter phone number.");
-    }
-
-    if (requireEmail && !formValues.email.trim()) {
-      throw new Error("Please enter email.");
-    }
-  };
-
-  const getProfilePayload = () => ({
-    fullName: formValues.fullName,
-    phoneNumber: formValues.phoneNumber,
-    email: formValues.email,
-    businessName: formValues.businessName,
-    businessDescription: formValues.businessDescription,
-    businessLocation: formValues.businessLocation,
-    productList: formValues.productList,
-  });
-
-  const handleEmailAuth = async (event) => {
-    event.preventDefault();
-    clearMessages();
-    setSubmitting(true);
-
-    try {
-      if (isSignupMode) {
-        validateSignupInputs({ requireEmail: true });
-
-        if (!formValues.password.trim()) {
-          throw new Error("Please enter password.");
-        }
-
-        await registerWithEmail(formValues);
-        setSuccessMessage("Account created successfully.");
-      } else {
-        await loginWithEmail({
-          email: formValues.email,
-          password: formValues.password,
-        });
-        setSuccessMessage("Login successful.");
-      }
-
-      navigate("/dashboard");
-    } catch (error) {
-      setErrorMessage(resolveAuthErrorMessage(error, "Unable to complete email authentication."));
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    return error?.message || fallbackMessage;
+  }
 
   const handleGoogleAuth = async () => {
     clearMessages();
@@ -180,69 +76,6 @@ function AuthPage() {
       navigate("/dashboard");
     } catch (error) {
       setErrorMessage(resolveAuthErrorMessage(error, "Google authentication failed."));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSendOtp = async () => {
-    clearMessages();
-
-    if (!formValues.phoneNumber.trim()) {
-      setErrorMessage("Please enter phone number first.");
-      return;
-    }
-
-    setSubmitting(true);
-
-    try {
-      if (isSignupMode) {
-        validateSignupInputs({ requirePhone: true });
-      }
-
-      const response = await requestPhoneOtp({
-        phoneNumber: formValues.phoneNumber,
-        mode,
-        recaptchaContainerId: "recaptcha-container",
-      });
-
-      if (response?.normalizedPhoneNumber) {
-        setFormValues((previousState) => ({
-          ...previousState,
-          phoneNumber: response.normalizedPhoneNumber,
-        }));
-      }
-
-      setOtpSent(true);
-      setDebugOtpCode(response?.debugCode || "");
-      setSuccessMessage("OTP sent. Verify to continue.");
-    } catch (error) {
-      setErrorMessage(resolveAuthErrorMessage(error, "Unable to send OTP."));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    clearMessages();
-
-    if (!otpCode.trim()) {
-      setErrorMessage("Please enter OTP.");
-      return;
-    }
-
-    setSubmitting(true);
-
-    try {
-      await confirmPhoneOtp({
-        otp: otpCode,
-        profileInput: isSignupMode ? getProfilePayload() : null,
-      });
-
-      setSuccessMessage("Phone verification successful.");
-      navigate("/dashboard");
-    } catch (error) {
-      setErrorMessage(resolveAuthErrorMessage(error, "OTP verification failed."));
     } finally {
       setSubmitting(false);
     }
@@ -290,242 +123,31 @@ function AuthPage() {
           </button>
         </div>
 
-        {/* ── Method selector ── */}
-        <div className="auth-method-pills">
-          <button
-            type="button"
-            className={authMethod === "email" ? "auth-method-pill active" : "auth-method-pill"}
-            onClick={() => setAuthMethod("email")}
-          >
-            <Mail size={15} />
-            Email
-          </button>
-          <button
-            type="button"
-            className={authMethod === "phone" ? "auth-method-pill active" : "auth-method-pill"}
-            onClick={() => setAuthMethod("phone")}
-          >
-            <Phone size={15} />
-            Phone
-          </button>
-          <button
-            type="button"
-            className={authMethod === "google" ? "auth-method-pill active" : "auth-method-pill"}
-            onClick={() => setAuthMethod("google")}
-          >
-            <GoogleLogo />
-            Google
-          </button>
-        </div>
-
         {errorMessage && <p className="error-text">{errorMessage}</p>}
         {successMessage && <p className="success-text">{successMessage}</p>}
 
-        {/* ── Email form ── */}
-        {authMethod === "email" && (
-          <form className="auth-form" onSubmit={handleEmailAuth}>
-            {isSignupMode && (
-              <>
-                <div className="auth-input-wrap">
-                  <span className="auth-input-icon"><Mail size={16} /></span>
-                  <input
-                    type="text"
-                    name="fullName"
-                    value={formValues.fullName}
-                    onChange={handleChange}
-                    placeholder="Full name"
-                    required
-                  />
-                </div>
+        {/* ── Google auth form ── */}
+        <div className="auth-form">
+          <p className="auth-hint">
+            {isSignupMode
+              ? "Create your account with Google to get started."
+              : "Sign in with your Google account to continue."}
+          </p>
 
-                <div className="auth-input-wrap">
-                  <span className="auth-input-icon"><Mail size={16} /></span>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formValues.email}
-                    onChange={handleChange}
-                    placeholder="Email address"
-                    required
-                  />
-                </div>
-              </>
-            )}
-
-            {!isSignupMode && (
-              <>
-                <div className="auth-input-wrap">
-                  <span className="auth-input-icon"><Mail size={16} /></span>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formValues.email}
-                    onChange={handleChange}
-                    placeholder="Email address"
-                    required
-                  />
-                </div>
-
-                <div className="auth-input-wrap">
-                  <span className="auth-input-icon"><Lock size={16} /></span>
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    value={formValues.password}
-                    onChange={handleChange}
-                    placeholder="Password"
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="auth-eye-btn"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </>
-            )}
-
-            {isSignupMode && (
-              <div className="auth-input-wrap">
-                <span className="auth-input-icon"><Lock size={16} /></span>
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  value={formValues.password}
-                  onChange={handleChange}
-                  placeholder="Password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="auth-eye-btn"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            )}
-
-            <button type="submit" className="btn btn-primary auth-submit-btn" disabled={submitting}>
-              {submitting ? "Please wait..." : isSignupMode ? "Create Account" : "Sign In"}
-            </button>
-          </form>
-        )}
-
-        {/* ── Phone / OTP form ── */}
-        {authMethod === "phone" && (
-          <div className="auth-form">
-            {isSignupMode && (
-              <>
-                <div className="auth-input-wrap">
-                  <span className="auth-input-icon"><Mail size={16} /></span>
-                  <input
-                    type="text"
-                    name="fullName"
-                    value={formValues.fullName}
-                    onChange={handleChange}
-                    placeholder="Full name"
-                    required
-                  />
-                </div>
-
-                <div className="auth-input-wrap">
-                  <span className="auth-input-icon"><Phone size={16} /></span>
-                  <input
-                    type="tel"
-                    name="phoneNumber"
-                    value={formValues.phoneNumber}
-                    onChange={handleChange}
-                    placeholder="+919876543210"
-                    required
-                  />
-                </div>
-              </>
-            )}
-
-            {!isSignupMode && (
-              <div className="auth-input-wrap">
-                <span className="auth-input-icon"><Phone size={16} /></span>
-                <input
-                  type="tel"
-                  name="phoneNumber"
-                  value={formValues.phoneNumber}
-                  onChange={handleChange}
-                  placeholder="+919876543210"
-                  required
-                />
-              </div>
-            )}
-
-            <p className="auth-hint">International format required, e.g. +919876543210</p>
-
-            {!otpSent ? (
-              <button
-                type="button"
-                className="btn btn-primary auth-submit-btn"
-                onClick={handleSendOtp}
-                disabled={submitting}
-              >
-                {submitting ? "Sending OTP..." : "Send OTP"}
-              </button>
-            ) : (
-              <>
-                <div className="auth-input-wrap">
-                  <span className="auth-input-icon"><Lock size={16} /></span>
-                  <input
-                    type="text"
-                    name="otpCode"
-                    value={otpCode}
-                    onChange={(event) => setOtpCode(event.target.value)}
-                    placeholder="Enter OTP code"
-                    required
-                  />
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary auth-submit-btn"
-                  onClick={handleVerifyOtp}
-                  disabled={submitting}
-                >
-                  {submitting ? "Verifying..." : "Verify OTP"}
-                </button>
-              </>
-            )}
-
-            {!isFirebaseEnabled && debugOtpCode && (
-              <p className="auth-hint">Demo OTP: <strong>{debugOtpCode}</strong></p>
-            )}
-          </div>
-        )}
-
-        {/* ── Google ── */}
-        {authMethod === "google" && (
-          <div className="auth-form">
-            {isSignupMode && (
-              <p className="auth-hint">
-                Continue with Google. Your name and email will be taken from your Google account.
-              </p>
-            )}
-
-            <button
-              type="button"
-              className="auth-google-btn"
-              disabled={submitting}
-              onClick={handleGoogleAuth}
-            >
-              <GoogleLogo />
-              {submitting
-                ? "Please wait..."
-                : isSignupMode
-                  ? "Sign up with Google"
-                  : "Continue with Google"}
-            </button>
-          </div>
-        )}
+          <button
+            type="button"
+            className="auth-google-btn"
+            disabled={submitting}
+            onClick={handleGoogleAuth}
+          >
+            <GoogleLogo />
+            {submitting
+              ? "Please wait..."
+              : isSignupMode
+                ? "Sign up with Google"
+                : "Continue with Google"}
+          </button>
+        </div>
 
         <div id="recaptcha-container" />
 
