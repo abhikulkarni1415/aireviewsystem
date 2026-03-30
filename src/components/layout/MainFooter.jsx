@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-function MainFooter() {
+function MainFooter({ onOpenContact }) {
   return (
     <footer className="main-footer">
       <div className="container footer-grid">
@@ -17,7 +17,7 @@ function MainFooter() {
           <div className="footer-links">
             <Link to="/">Home</Link>
             <Link to="/about">About</Link>
-            <Link to="/contact">Contact</Link>
+            <button type="button" className="footer-link-button" onClick={onOpenContact}>Contact</button>
           </div>
         </section>
 
@@ -25,7 +25,7 @@ function MainFooter() {
           <h4>Legal</h4>
           <div className="footer-links">
             <Link to="/privacy">Privacy Policy</Link>
-            <Link to="/contact">Support</Link>
+            <button type="button" className="footer-link-button" onClick={onOpenContact}>Support</button>
           </div>
         </section>
       </div>

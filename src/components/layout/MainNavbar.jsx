@@ -6,7 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { navLinks } from "../../data/landingData";
 import { isFirebaseEnabled } from "../../services/firebase";
 
-function MainNavbar() {
+function MainNavbar({ onOpenContact }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, profile, signOutUser } = useAuth();
@@ -51,6 +51,17 @@ function MainNavbar() {
               {item.label}
             </NavLink>
           ))}
+
+          <button
+            type="button"
+            className="nav-item nav-item-button"
+            onClick={() => {
+              closeMenu();
+              onOpenContact?.();
+            }}
+          >
+            Contact
+          </button>
 
           {user ? (
             <>

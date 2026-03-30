@@ -11,7 +11,6 @@ export const navLinks = [
   { label: "Home", path: "/" },
   { label: "About", path: "/about" },
   { label: "Privacy", path: "/privacy" },
-  { label: "Contact", path: "/contact" },
 ];
 
 export const heroStats = [];

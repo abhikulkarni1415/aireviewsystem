@@ -268,6 +268,13 @@ button {
   border-radius: 10px;
 }
 
+.nav-item-button {
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
 .nav-item.active,
 .nav-item:hover {
   color: var(--ink);
@@ -529,6 +536,16 @@ button {
   gap: 0.4rem;
 }
 
+.footer-link-button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
 .footer-bottom {
   border-top: 1px solid rgba(255, 255, 255, 0.15);
   padding-top: 0.9rem;
@@ -591,6 +608,69 @@ button {
   padding: 1rem;
   display: grid;
   gap: 0.7rem;
+}
+
+.contact-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(10, 20, 40, 0.58);
+  backdrop-filter: blur(10px);
+}
+
+.contact-modal-card {
+  width: min(720px, 96vw);
+  max-height: min(88vh, 900px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 30px 70px rgba(12, 49, 91, 0.24);
+  padding: 1.4rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.contact-modal-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.contact-modal-close {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.contact-email-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  border: 1px solid rgba(20, 93, 168, 0.18);
+  border-radius: 999px;
+  background: rgba(208, 228, 253, 0.4);
+  color: var(--primary-deep);
+  padding: 0.55rem 0.9rem;
+  font-weight: 600;
+}
+
+.contact-modal-success {
+  display: grid;
+  gap: 1rem;
 }
 
 .form-grid {

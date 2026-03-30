@@ -55,7 +55,7 @@ function PrivacyPolicyPage() {
       <section className="about-section">
         <h2>Questions?</h2>
         <p>
-          If you have privacy questions or concerns, contact us through the Contact page.
+          If you have privacy questions or concerns, open the Contact popup or email contactus@roadonmap.com.
         </p>
       </section>
     </section>

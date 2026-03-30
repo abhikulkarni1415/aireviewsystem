@@ -545,6 +545,7 @@ function AdminConsolePage() {
                         {messageItem.subject || "No subject"} ({messageItem.inquiryType || "contact"})
                       </p>
                       <p className="table-sub">{messageItem.name || "Unknown"} | {messageItem.email || "No email"}</p>
+                      {!!messageItem.phoneNumber && <p className="table-sub">Phone: {messageItem.phoneNumber}</p>}
                       <p className="table-sub">{messageItem.message || ""}</p>
                     </div>
                     <p className="table-sub">{formatDate(messageItem.createdAt)}</p>

@@ -33,6 +33,8 @@ export async function saveContactMessage(payload) {
     inquiryType: String(payload.inquiryType || "contact").trim().toLowerCase(),
     name: String(payload.name || "").trim(),
     email: String(payload.email || "").trim(),
+    phoneCountryCode: String(payload.phoneCountryCode || "").trim(),
+    phoneNumber: String(payload.phoneNumber || "").trim(),
     subject: String(payload.subject || "").trim(),
     message: String(payload.message || "").trim(),
     createdAt: Date.now(),
