@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, QrCode, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { getUserProfile } from "../services/profileService";
+import {
+  createReviewLinkAdmin,
+  getUserProfile,
+  resolveGooglePlaceId,
+} from "../services/profileService";
 import {
   deleteUserDataByAdmin,
   listAllPayments,
@@ -62,6 +66,14 @@ function AdminUserProfilePage() {
   const [paymentsCount, setPaymentsCount] = useState(0);
 
   const [formValues, setFormValues] = useState(toFormValues(null));
+
+  // Admin QR generator state
+  const [adminQrUrl, setAdminQrUrl] = useState("");
+  const [adminManualPlaceId, setAdminManualPlaceId] = useState("");
+  const [adminShowManual, setAdminShowManual] = useState(false);
+  const [adminResolving, setAdminResolving] = useState(false);
+  const [adminCreating, setAdminCreating] = useState(false);
+  const [adminConfirmation, setAdminConfirmation] = useState(null);
 
   const isAdmin = Boolean(user?.uid && profile?.isAdmin);
 
@@ -180,6 +192,75 @@ function AdminUserProfilePage() {
       await loadUserData();
     } catch (error) {
       setErrorMessage(error.message || "Unable to delete QR code.");
+    }
+  };
+
+  const handleAdminResolveQr = async (event) => {
+    event.preventDefault();
+    setFeedbackMessage("");
+    setErrorMessage("");
+
+    if (!adminQrUrl.startsWith("http")) {
+      setErrorMessage("Please enter a valid Google Maps URL starting with http.");
+      return;
+    }
+
+    setAdminResolving(true);
+    try {
+      const result = await resolveGooglePlaceId({
+        googleMapsUrl: adminQrUrl,
+        businessName: userProfile?.businessName || "",
+        businessLocation: userProfile?.businessLocation || "",
+        manualPlaceId: adminManualPlaceId,
+      });
+
+      if (result.placeId) {
+        setAdminConfirmation({
+          placeId: result.placeId,
+          businessName: result.resolvedBusinessName || userProfile?.businessName || "",
+          businessLocation: result.resolvedLocation || userProfile?.businessLocation || "",
+          googleMapsUrl: adminQrUrl,
+        });
+      } else {
+        setErrorMessage(result.error || "Could not resolve Place ID. Enter it manually below.");
+        setAdminShowManual(true);
+      }
+    } catch (error) {
+      setErrorMessage(error?.message || "Unable to resolve Place ID.");
+    } finally {
+      setAdminResolving(false);
+    }
+  };
+
+  const handleAdminConfirmCreate = async () => {
+    if (!adminConfirmation) return;
+    const { googleMapsUrl, placeId, businessName, businessLocation } = adminConfirmation;
+    setAdminConfirmation(null);
+    setAdminCreating(true);
+    setFeedbackMessage("");
+    setErrorMessage("");
+
+    try {
+      await createReviewLinkAdmin({
+        ownerUid: uid,
+        businessName: businessName || userProfile?.businessName || "Business",
+        businessDescription: userProfile?.businessDescription || "",
+        businessLocation: businessLocation || userProfile?.businessLocation || "",
+        productList: userProfile?.productList || [],
+        googleMapsUrl,
+        preResolvedPlaceId: placeId,
+        manualPlaceId: placeId,
+      });
+
+      setAdminQrUrl("");
+      setAdminManualPlaceId("");
+      setAdminShowManual(false);
+      setFeedbackMessage("QR link generated for user successfully.");
+      await loadUserData();
+    } catch (error) {
+      setErrorMessage(error?.message || "Unable to generate QR link.");
+    } finally {
+      setAdminCreating(false);
     }
   };
 
@@ -398,6 +479,102 @@ function AdminUserProfilePage() {
               </div>
             )}
           </article>
+
+          {/* Admin QR Generator */}
+          <article className="card-block">
+            <div className="card-heading-row">
+              <div>
+                <p className="kicker">Admin Tools</p>
+                <h3>Generate QR Link for User</h3>
+              </div>
+              <QrCode size={22} />
+            </div>
+            <form onSubmit={(e) => void handleAdminResolveQr(e)} style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+              <div>
+                <label className="form-label" htmlFor="admin-maps-url">Google Maps URL</label>
+                <input
+                  id="admin-maps-url"
+                  className="form-input"
+                  type="url"
+                  placeholder="https://maps.google.com/..."
+                  value={adminQrUrl}
+                  onChange={(e) => setAdminQrUrl(e.target.value)}
+                  required
+                />
+              </div>
+              {adminShowManual && (
+                <div>
+                  <label className="form-label" htmlFor="admin-manual-pid">Manual Place ID (optional)</label>
+                  <input
+                    id="admin-manual-pid"
+                    className="form-input"
+                    type="text"
+                    placeholder="ChIJ..."
+                    value={adminManualPlaceId}
+                    onChange={(e) => setAdminManualPlaceId(e.target.value)}
+                  />
+                </div>
+              )}
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={adminResolving || adminCreating}
+              >
+                {adminResolving ? "Resolving Place ID…" : "Resolve & Preview"}
+              </button>
+            </form>
+          </article>
+        </div>
+      )}
+
+      {/* Admin QR Confirmation Modal */}
+      {adminConfirmation && (
+        <div className="confirm-overlay">
+          <div className="confirm-modal">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+              <h3 style={{ margin: 0 }}>Confirm QR Generation</h3>
+              <button
+                type="button"
+                className="btn btn-small btn-outline"
+                style={{ padding: "0.25rem 0.5rem" }}
+                onClick={() => setAdminConfirmation(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p style={{ marginBottom: "0.75rem", color: "#555" }}>
+              Generating QR link for <strong>{userProfile?.email || uid}</strong>
+            </p>
+            <div className="confirm-field">
+              <p className="table-sub">Business Name</p>
+              <p className="table-main">{adminConfirmation.businessName || "—"}</p>
+            </div>
+            <div className="confirm-field">
+              <p className="table-sub">Location</p>
+              <p className="table-main">{adminConfirmation.businessLocation || "—"}</p>
+            </div>
+            <div className="confirm-field">
+              <p className="table-sub">Place ID</p>
+              <p className="table-main" style={{ fontFamily: "monospace", wordBreak: "break-all" }}>{adminConfirmation.placeId}</p>
+            </div>
+            <div style={{ display: "flex", gap: "0.75rem", marginTop: "1.25rem" }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={adminCreating}
+                onClick={() => void handleAdminConfirmCreate()}
+              >
+                {adminCreating ? "Creating…" : "Confirm & Create"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setAdminConfirmation(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

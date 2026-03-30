@@ -106,6 +106,7 @@ function AdminConsolePage() {
       totalUsers: users.length,
       totalReviewLinks: reviewLinks.length,
       totalSubmissions: submissions.length,
+      totalReviews: reviewLinks.reduce((sum, link) => sum + (Number(link.clicks) || 0), 0),
       totalPayments: payments.length,
       totalContactMessages: contactMessages.length,
     };
@@ -123,6 +124,12 @@ function AdminConsolePage() {
       accumulator[ownerUid] = (accumulator[ownerUid] || 0) + 1;
       return accumulator;
     }, {});
+    const clickCountByOwner = reviewLinks.reduce((accumulator, link) => {
+      const ownerUid = String(link.ownerUid || "");
+      accumulator[ownerUid] = (accumulator[ownerUid] || 0) + (Number(link.clicks) || 0);
+      return accumulator;
+    }, {});
+
 
     const paymentsByOwner = payments.reduce((accumulator, item) => {
       const ownerUid = String(item.ownerUid || "");
@@ -143,7 +150,7 @@ function AdminConsolePage() {
 
       return {
         ...userItem,
-        reviewCount: submissionCountByOwner[userItem.uid] || 0,
+        reviewCount: clickCountByOwner[userItem.uid] || 0,
         paymentCount: ownerPayments.length,
         latestPayment,
         activeSubscription,
@@ -152,7 +159,7 @@ function AdminConsolePage() {
           : "Expired",
       };
     });
-  }, [payments, submissions, users]);
+  }, [payments, reviewLinks, submissions, users]);
 
   const loadAdminData = async () => {
     if (!isAdmin) {
@@ -506,7 +513,7 @@ function AdminConsolePage() {
               </div>
               <div className="admin-stat-tile">
                 <p className="table-sub">Total Reviews</p>
-                <h4>{dashboardStats.totalSubmissions}</h4>
+                <h4>{dashboardStats.totalReviews}</h4>
               </div>
               <div className="admin-stat-tile">
                 <p className="table-sub">Payments</p>

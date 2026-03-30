@@ -101,12 +101,6 @@ function ReviewCapturePage() {
           setLinkExpired(isReviewLinkExpired(linkDetails));
         }
 
-        try {
-          await incrementReviewLinkClick(slug);
-        } catch (error) {
-          // Keep page usable
-        }
-
         let profileDetails = null;
         try {
           profileDetails = await getUserProfile(linkDetails.ownerUid);
@@ -224,6 +218,12 @@ function ReviewCapturePage() {
 
       const targetReviewUrl = resolveGoogleWriteReviewUrl(reviewLink);
       window.open(targetReviewUrl, "_blank", "noopener,noreferrer");
+      try {
+        await incrementReviewLinkClick(slug);
+      } catch {
+        // Non-fatal — keep page usable
+      }
+
       setStatusMessage(
         "Review copied. Google review page opened. Paste the copied review in the input box and submit."
       );

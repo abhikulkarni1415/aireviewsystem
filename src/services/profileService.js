@@ -445,6 +445,108 @@ export async function createReviewLink(payload) {
   return reviewLink;
 }
 
+export async function createReviewLinkAdmin(payload) {
+  requireFirebase();
+
+  const slug = buildReviewSlug(payload.businessName);
+
+  let googlePlaceId = "";
+  let googleReviewWriteUrl = "";
+  let placeIdResolutionError = "";
+
+  if (payload.preResolvedPlaceId) {
+    googlePlaceId = extractPlaceIdFromText(payload.preResolvedPlaceId);
+  }
+
+  if (!googlePlaceId) {
+    try {
+      const browserResult = await resolvePlaceIdInBrowser({
+        googleMapsUrl: payload.googleMapsUrl,
+        businessName: payload.businessName,
+        businessLocation: payload.businessLocation,
+      });
+      googlePlaceId = String(browserResult?.placeId || "");
+      if (!googlePlaceId && browserResult?.error) {
+        placeIdResolutionError = String(browserResult.error);
+      }
+    } catch (error) {
+      placeIdResolutionError = error instanceof Error ? error.message : "Unable to resolve Place ID in browser.";
+    }
+  }
+
+  try {
+    if (!googlePlaceId && payload.googleMapsUrl) {
+      const response = await fetch(`${BACKEND_URL}/api/maps/resolve-placeid`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          googleMapsUrl: payload.googleMapsUrl,
+          businessName: payload.businessName,
+          businessLocation: payload.businessLocation,
+        }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        googlePlaceId = String(data?.placeId || "");
+        googleReviewWriteUrl = String(data?.writeReviewUrl || "");
+        if (googlePlaceId) placeIdResolutionError = "";
+      } else {
+        const errorPayload = await response.json().catch(() => ({}));
+        placeIdResolutionError = String(errorPayload?.error || "Unable to resolve Place ID from backend resolver.");
+      }
+    }
+  } catch (error) {
+    placeIdResolutionError = error instanceof Error ? error.message : "Unable to resolve Place ID due to resolver/network issue.";
+  }
+
+  if (!googlePlaceId) {
+    googlePlaceId = extractPlaceIdFromText(payload.googleMapsUrl);
+    if (googlePlaceId) placeIdResolutionError = "";
+  }
+
+  if (!googlePlaceId && payload.manualPlaceId) {
+    googlePlaceId = extractPlaceIdFromText(payload.manualPlaceId);
+    if (googlePlaceId) placeIdResolutionError = "";
+  }
+
+  if (!googlePlaceId) {
+    const resolverMessage = placeIdResolutionError || "Could not resolve Place ID from the provided Google Maps URL.";
+    throw new Error(`${resolverMessage} Please enter the Place ID manually.`);
+  }
+
+  if (!googleReviewWriteUrl && googlePlaceId) {
+    googleReviewWriteUrl = `https://search.google.com/local/writereview?placeid=${encodeURIComponent(googlePlaceId)}`;
+  }
+
+  const reviewLink = {
+    slug,
+    ownerUid: payload.ownerUid,
+    businessName: payload.businessName,
+    businessLocation: payload.businessLocation || "",
+    businessDescription: payload.businessDescription || "",
+    googleMapsUrl: payload.googleMapsUrl,
+    googlePlaceId,
+    googleReviewWriteUrl,
+    placeIdResolutionError,
+    productList: parseProductList(payload.productList),
+    planId: String(payload.planId || "admin"),
+    durationMonths: Number(payload.durationMonths || 0),
+    subscriptionStartAt: Number(payload.subscriptionStartAt || 0),
+    subscriptionEndAt: Number(payload.subscriptionEndAt || 0),
+    createdByAdmin: true,
+    createdAt: Date.now(),
+    clicks: 0,
+  };
+
+  try {
+    await setDoc(doc(db, "reviewLinks", slug), reviewLink);
+  } catch (error) {
+    throw normalizeFirestoreError(error, "Unable to create review link in Firebase.");
+  }
+
+  return reviewLink;
+}
+
 export async function getReviewLinkBySlug(slug) {
   requireFirebase();
 
