@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
+import BrandMark from "../common/BrandMark";
 
 function MainFooter({ onOpenContact }) {
   return (
     <footer className="main-footer">
       <div className="container footer-grid">
         <section>
-          <h3>WordOnMap</h3>
+          <BrandMark className="brand-badge" title="WordOnMap" />
           <p>
             Turn in-store visits into stronger Google credibility with branded QR journeys,
             AI-assisted review drafting, and owner-first control over every interaction.
@@ -31,7 +32,7 @@ function MainFooter({ onOpenContact }) {
       </div>
 
       <div className="container footer-bottom">
-        <p>Copyright {new Date().getFullYear()} WordOnMap. All rights reserved.</p>
+        <p>Copyright 2026 @ WordOnMap. All rights reserved.</p>
       </div>
     </footer>
   );
