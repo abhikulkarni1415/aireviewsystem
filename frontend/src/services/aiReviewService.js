@@ -4,6 +4,8 @@
  * In development the Vite proxy forwards /api requests to localhost:3001.
  * In production set VITE_BACKEND_URL to the deployed backend origin.
  */
+import { generateSeoKeywords } from "./seoKeywordService";
+
 const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
 
 function productsAsText(productList) {
@@ -119,8 +121,8 @@ function createPrompt({ rating, isSatisfied, businessProfile, customerName, extr
 }
 
 /**
- * Call the backend to generate a review.
- * Returns { text, provider, fallbackReason? } — same shape as before.
+ * Call the backend to generate a review with SEO keywords.
+ * Returns { text, keywords, topKeywords, provider, fallbackReason? }
  */
 export async function generateAiReviewSuggestion({
   rating,
@@ -130,6 +132,14 @@ export async function generateAiReviewSuggestion({
   extraNotes,
 }) {
   const safeRating = Math.max(1, Math.min(5, Number(rating) || 5));
+
+  // Extract SEO keywords from the review data
+  const seoData = generateSeoKeywords({
+    rating: safeRating,
+    businessProfile,
+    extraNotes,
+    customerName,
+  });
 
   try {
     const response = await fetch(`${BACKEND_URL}/api/ai/generate-review`, {
@@ -141,6 +151,7 @@ export async function generateAiReviewSuggestion({
         businessProfile,
         customerName,
         extraNotes,
+        topKeywords: seoData.topKeywords,
       }),
     });
 
@@ -149,6 +160,9 @@ export async function generateAiReviewSuggestion({
       if (data?.text) {
         return {
           text: data.text,
+          keywords: seoData.keywords,
+          topKeywords: seoData.topKeywords,
+          keywordScores: seoData.keywordScores,
           provider: data.provider || "backend",
           ...(data.fallbackReason ? { fallbackReason: data.fallbackReason } : {}),
         };
@@ -165,6 +179,9 @@ export async function generateAiReviewSuggestion({
       customerName,
       extraNotes,
     }),
+    keywords: seoData.keywords,
+    topKeywords: seoData.topKeywords,
+    keywordScores: seoData.keywordScores,
     provider: "demo",
     fallbackReason: "Backend service unreachable. Using offline fallback.",
   };

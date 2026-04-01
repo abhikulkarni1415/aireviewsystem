@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Mail, X } from "lucide-react";
 import { saveContactMessage } from "../../services/supportService";
 
-const CONTACT_EMAIL = "contactus@roadonmap.com";
+const CONTACT_EMAIL = "contactus@wordonmap.com";
 
 const COUNTRY_OPTIONS = [
   { code: "+91", label: "India (+91)" },
@@ -80,7 +80,7 @@ function ContactModal({ open, onClose }) {
         <div className="contact-modal-header">
           <div>
             <p className="kicker">Contact Us</p>
-            <h3>Talk to RoadOnMap</h3>
+            <h3>Talk to WordOnMap</h3>
           </div>
           <button type="button" className="contact-modal-close" onClick={handleClose} aria-label="Close contact popup">
             <X size={18} />
@@ -131,7 +131,6 @@ function ContactModal({ open, onClose }) {
                 name="phoneNumber"
                 value={contactForm.phoneNumber}
                 onChange={handleChange}
-                placeholder="9876543210"
                 required
               />
             </label>

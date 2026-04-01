@@ -1,5 +1,6 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
+import { generateSeoKeywords, createSeoOptimizedPrompt } from "../services/seoKeywordService.js";
 
 const router = Router();
 
@@ -102,24 +103,26 @@ Output format: return only plain review sentence(s). Do not return React, JSX, H
 // POST /api/ai/generate-review
 // ---------------------------------------------------------------------------
 router.post("/generate-review", aiLimiter, async (req, res) => {
-  const { rating, isSatisfied, businessProfile, customerName, extraNotes } = req.body ?? {};
+  const { rating, isSatisfied, businessProfile, customerName, extraNotes, topKeywords } = req.body ?? {};
 
   const safeRating = Math.max(1, Math.min(5, Number(rating) || 5));
 
   if (!canCallProvider()) {
     return res.json({
       text: buildFallbackReview({ rating: safeRating, businessProfile, customerName, extraNotes }),
+      topKeywords: topKeywords || [],
       provider: "demo",
     });
   }
 
-  const prompt = buildPrompt({
+  // Use SEO-optimized prompt with keywords
+  const prompt = createSeoOptimizedPrompt({
     rating: safeRating,
     isSatisfied,
     businessProfile,
     customerName,
     extraNotes,
-  });
+  }, topKeywords || []);
 
   const requestConfig =
     AI_PROVIDER === "groq"
@@ -177,7 +180,7 @@ router.post("/generate-review", aiLimiter, async (req, res) => {
     if (typeof text === "string" && text.trim()) {
       const cleaned = sanitizeReview(text);
       if (cleaned) {
-        return res.json({ text: cleaned, provider: AI_PROVIDER });
+        return res.json({ text: cleaned, topKeywords: topKeywords || [], provider: AI_PROVIDER });
       }
     }
 
@@ -192,6 +195,7 @@ router.post("/generate-review", aiLimiter, async (req, res) => {
     // Fallback to demo review so the user always gets a result
     return res.json({
       text: buildFallbackReview({ rating: safeRating, businessProfile, customerName, extraNotes }),
+      topKeywords: topKeywords || [],
       provider: "demo",
       fallbackReason: error instanceof Error ? error.message : "AI provider unavailable.",
     });

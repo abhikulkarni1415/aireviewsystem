@@ -7,6 +7,7 @@ import aiRoutes from "./routes/aiRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import mapsRoutes from "./routes/mapsRoutes.js";
+import healthRoutes from "./routes/healthRoutes.js";
 
 // ---------------------------------------------------------------------------
 // Firebase Admin SDK initialisation
@@ -42,6 +43,9 @@ import mapsRoutes from "./routes/mapsRoutes.js";
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
 
+// Required when running behind AWS ALB/Nginx so rate limiter and req.ip work correctly.
+app.set("trust proxy", 1);
+
 // Parse allowed origins (comma-separated list)
 const configuredOrigins = String(process.env.ALLOWED_ORIGIN || "http://localhost:5173")
   .split(",")
@@ -67,13 +71,16 @@ app.use(
         callback(new Error(`CORS: origin '${origin}' not allowed.`));
       }
     },
-    methods: ["GET", "POST"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
 // Parse JSON bodies; cap request size to prevent abuse
 app.use(express.json({ limit: "20kb" }));
+
+// Health endpoints should stay available for load balancers and monitors.
+app.use("/api/health", healthRoutes);
 
 // Global rate limiter (200 req / 15 min per IP)
 app.use(
@@ -93,10 +100,6 @@ app.use("/api/ai", aiRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/maps", mapsRoutes);
-
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", timestamp: Date.now() });
-});
 
 // 404 handler
 app.use((_req, res) => {
