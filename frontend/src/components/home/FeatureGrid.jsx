@@ -2,7 +2,7 @@ import { featureList } from "../../data/landingData";
 
 function FeatureGrid() {
   return (
-    <section className="container page-block">
+    <section id="how-it-works" className="container page-block">
       <div className="section-head">
         <p className="kicker">How It Works</p>
         <h2>Three simple steps</h2>

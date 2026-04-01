@@ -30,7 +30,8 @@ function GoogleLogo() {
 function AuthPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const mode = searchParams.get("mode") === "signup" ? "signup" : "login";
+  const rawMode = String(searchParams.get("mode") || "").trim().toLowerCase();
+  const mode = ["signup", "register", "create"].includes(rawMode) ? "signup" : "login";
   const isSignupMode = mode === "signup";
 
   const [submitting, setSubmitting] = useState(false);
@@ -44,6 +45,13 @@ function AuthPage() {
       navigate("/dashboard", { replace: true });
     }
   }, [loading, navigate, user]);
+
+  useEffect(() => {
+    // Default bare /auth visits to signup so new users see the create-account flow.
+    if (!searchParams.get("mode")) {
+      setSearchParams({ mode: "signup" }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const clearMessages = () => {
     setErrorMessage("");

@@ -14,6 +14,50 @@ import { getUserProfile, saveUserProfile } from "../services/profileService";
 const AuthContext = createContext(null);
 const PROFILE_TIMEOUT_MS = 12000;
 const PROFILE_TIMEOUT_ERROR = "Profile request timed out.";
+const AUTH_SESSION_META_KEY = "revieworbit:authSessionMeta";
+const DEFAULT_AUTH_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const AUTH_IDLE_TIMEOUT_MS = Math.max(
+  5 * 60 * 1000,
+  Number(import.meta.env.VITE_AUTH_IDLE_TIMEOUT_MS) || DEFAULT_AUTH_IDLE_TIMEOUT_MS
+);
+
+function readSessionMeta() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(AUTH_SESSION_META_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeSessionMeta(meta) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(AUTH_SESSION_META_KEY, JSON.stringify(meta));
+}
+
+function clearSessionMeta() {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.removeItem(AUTH_SESSION_META_KEY);
+}
+
+function isSessionExpired(meta) {
+  const lastActiveAt = Number(meta?.lastActiveAt || 0);
+  if (!lastActiveAt) {
+    return false;
+  }
+
+  return Date.now() - lastActiveAt > AUTH_IDLE_TIMEOUT_MS;
+}
 
 function withTimeout(promise, timeoutMs = PROFILE_TIMEOUT_MS) {
   let timeoutId;
@@ -63,10 +107,25 @@ export function AuthProvider({ children }) {
           return;
         }
 
+        if (nextUser) {
+          const currentMeta = readSessionMeta();
+          if (isSessionExpired(currentMeta)) {
+            await logoutAuthUser();
+            if (active) {
+              setUser(null);
+              setProfile(null);
+              setLoading(false);
+            }
+            clearSessionMeta();
+            return;
+          }
+        }
+
         setLoading(true);
         setUser(nextUser);
 
         if (!nextUser) {
+          clearSessionMeta();
           setProfile(null);
           setLoading(false);
           return;
@@ -96,6 +155,63 @@ export function AuthProvider({ children }) {
       unsubscribe?.();
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?.uid || typeof window === "undefined") {
+      return;
+    }
+
+    const touchSession = () => {
+      writeSessionMeta({
+        uid: user.uid,
+        lastActiveAt: Date.now(),
+      });
+    };
+
+    const checkIdleTimeout = async () => {
+      const meta = readSessionMeta();
+      if (meta?.uid !== user.uid) {
+        touchSession();
+        return;
+      }
+
+      if (isSessionExpired(meta)) {
+        await logoutAuthUser();
+        clearSessionMeta();
+        setUser(null);
+        setProfile(null);
+      }
+    };
+
+    // Initialize or refresh session timestamp when authenticated.
+    touchSession();
+
+    const activityEvents = ["click", "keydown", "mousemove", "touchstart", "scroll"];
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        touchSession();
+      }
+    };
+
+    activityEvents.forEach((eventName) => {
+      window.addEventListener(eventName, touchSession, { passive: true });
+    });
+    window.addEventListener("focus", touchSession);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    const intervalId = window.setInterval(() => {
+      void checkIdleTimeout();
+    }, 60 * 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+      activityEvents.forEach((eventName) => {
+        window.removeEventListener(eventName, touchSession);
+      });
+      window.removeEventListener("focus", touchSession);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [user?.uid]);
 
   const registerWithEmail = async (formValues) => {
     const { password, ...profileInput } = formValues;
@@ -253,6 +369,7 @@ export function AuthProvider({ children }) {
 
   const signOutUser = async () => {
     await logoutAuthUser();
+    clearSessionMeta();
     setUser(null);
     setProfile(null);
   };

@@ -1,5 +1,5 @@
 import { ArrowLeft, ExternalLink, WandSparkles, Copy, Check } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
 import RatingPicker from "../components/review/RatingPicker";
 import { generateAiReviewSuggestion } from "../services/aiReviewService";
@@ -79,7 +79,10 @@ function ReviewCapturePage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+
+    // Debounce timer ref for auto-regenerating review after user stops typing in extraNotes
+    const debounceTimerRef = useRef(null);
 
   // Load review page data
   useEffect(() => {
@@ -141,6 +144,14 @@ function ReviewCapturePage() {
       void generateReview(rating);
     }
   }, [loadingPage, reviewLink, linkExpired]);
+  // Cleanup debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
 
   const businessProfile = {
     businessName: ownerProfile?.businessName || reviewLink?.businessName || "Business",
@@ -150,16 +161,17 @@ function ReviewCapturePage() {
     productList: ownerProfile?.productList || [],
   };
 
-  const generateReview = async (ratingValue = rating) => {
+  const generateReview = async (ratingValue = rating, notesOverride = null) => {
     setGenerating(true);
     setErrorMessage("");
 
     try {
+      const notesForGeneration = notesOverride ?? extraNotes;
       const generated = await generateAiReviewSuggestion({
         rating: ratingValue,
         businessProfile,
         customerName,
-        extraNotes,
+        extraNotes: notesForGeneration,
       });
 
       setReviewText(generated.text);
@@ -349,7 +361,21 @@ function ReviewCapturePage() {
               type="text"
               placeholder="e.g., Quick service, friendly staff, great quality"
               value={extraNotes}
-              onChange={(e) => setExtraNotes(e.target.value)}
+              onChange={(e) => {
+                const newValue = e.target.value;
+                setExtraNotes(newValue);
+
+                // Clear previous debounce timer
+                if (debounceTimerRef.current) {
+                  clearTimeout(debounceTimerRef.current);
+                }
+
+                // Set new debounce timer (700ms after typing stops)
+                debounceTimerRef.current = setTimeout(() => {
+                  void generateReview(rating, newValue);
+                  debounceTimerRef.current = null;
+                }, 700);
+              }}
               className="form-input"
             />
           </div>

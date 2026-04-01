@@ -19,9 +19,9 @@ function HeroSection() {
               Get Started Free
               <ArrowRight size={18} />
             </Link>
-            <Link className="btn btn-ghost" to="/about">
+            <a className="btn btn-ghost" href="#how-it-works">
               See How It Works
-            </Link>
+            </a>
           </div>
         </div>
       </div>
