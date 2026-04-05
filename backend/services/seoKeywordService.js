@@ -159,6 +159,6 @@ Products: ${products}
 Rating: ${rating}/5
 Customer Name: ${safeCustomerName}
 Extra Notes: ${safeExtraNotes}
-Constraints: 12-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, no emojis.${keywordInstruction}
+Constraints: 12-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, no emojis. If extra notes are provided, blend them naturally into the sentence instead of simply appending them at the end.${keywordInstruction}
 Output format: return only plain review sentence(s). Do not return React, JSX, HTML, JSON, markdown, labels, or code fences.`;
 }
