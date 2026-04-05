@@ -2,6 +2,9 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
+import { existsSync, readFileSync } from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import aiRoutes from "./routes/aiRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
@@ -9,31 +12,69 @@ import adminRoutes from "./routes/adminRoutes.js";
 import mapsRoutes from "./routes/mapsRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+function loadFirebaseServiceAccount() {
+  const serviceAccountJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
+  if (serviceAccountJson) {
+    return {
+      credentials: JSON.parse(serviceAccountJson),
+      source: "FIREBASE_SERVICE_ACCOUNT_JSON",
+    };
+  }
+
+  const serviceAccountPath = String(
+    process.env.FIREBASE_SERVICE_ACCOUNT_PATH ||
+      process.env.GOOGLE_APPLICATION_CREDENTIALS ||
+      "./firebase-service-account.json"
+  ).trim();
+
+  if (!serviceAccountPath) {
+    return null;
+  }
+
+  const resolvedPath = path.isAbsolute(serviceAccountPath)
+    ? serviceAccountPath
+    : path.resolve(__dirname, serviceAccountPath);
+
+  if (!existsSync(resolvedPath)) {
+    return null;
+  }
+
+  const fileContents = readFileSync(resolvedPath, "utf8").trim();
+  if (!fileContents) {
+    return null;
+  }
+
+  return {
+    credentials: JSON.parse(fileContents),
+    source: resolvedPath,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Firebase Admin SDK initialisation
 // ---------------------------------------------------------------------------
 (function initFirebaseAdmin() {
   if (getApps().length > 0) return; // already initialised
 
-  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-
-  if (!serviceAccountJson) {
-    console.warn(
-      "[firebase-admin] FIREBASE_SERVICE_ACCOUNT_JSON not set. " +
-        "Payment routes requiring authentication will be unavailable."
-    );
-    return;
-  }
-
   try {
-    const serviceAccount = JSON.parse(serviceAccountJson);
-    initializeApp({ credential: cert(serviceAccount) });
-    console.log("[firebase-admin] Initialised successfully.");
+    const serviceAccount = loadFirebaseServiceAccount();
+
+    if (!serviceAccount?.credentials) {
+      console.warn(
+        "[firebase-admin] Firebase credentials not set. " +
+          "Use FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_SERVICE_ACCOUNT_PATH. " +
+          "Payment routes requiring authentication will be unavailable."
+      );
+      return;
+    }
+
+    initializeApp({ credential: cert(serviceAccount.credentials) });
+    console.log(`[firebase-admin] Initialised successfully from ${serviceAccount.source}.`);
   } catch (error) {
-    console.error(
-      "[firebase-admin] Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON:",
-      error.message
-    );
+    console.error("[firebase-admin] Failed to initialise Firebase Admin SDK:", error.message);
   }
 })();
 

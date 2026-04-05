@@ -154,7 +154,8 @@ router.get("/health", (_req, res) => {
 router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
   if (getApps().length === 0) {
     return res.status(503).json({
-      error: "Firebase Admin SDK not configured. Add FIREBASE_SERVICE_ACCOUNT_JSON to backend .env.",
+      error:
+        "Firebase Admin SDK not configured. Add FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_SERVICE_ACCOUNT_PATH to backend .env.",
     });
   }
 
@@ -233,7 +234,8 @@ router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
 router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
   if (getApps().length === 0) {
     return res.status(503).json({
-      error: "Firebase Admin SDK not configured. Add FIREBASE_SERVICE_ACCOUNT_JSON to backend .env.",
+      error:
+        "Firebase Admin SDK not configured. Add FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_SERVICE_ACCOUNT_PATH to backend .env.",
     });
   }
 

@@ -9,7 +9,8 @@ import { getApps } from "firebase-admin/app";
 export async function verifyAuth(req, res, next) {
   if (getApps().length === 0) {
     return res.status(503).json({
-      error: "Authentication service not configured. Set FIREBASE_SERVICE_ACCOUNT_JSON in backend .env.",
+      error:
+        "Authentication service not configured. Set FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_SERVICE_ACCOUNT_PATH in backend .env.",
     });
   }
 

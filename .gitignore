@@ -12,6 +12,7 @@ pnpm-debug.log*
 backend/node_modules/
 backend/dist/
 backend/.env
+backend/firebase-service-account.json
 backend/.DS_Store
 backend/coverage/
 backend/npm-debug.log*
