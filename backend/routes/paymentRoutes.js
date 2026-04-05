@@ -11,6 +11,9 @@ const router = Router();
 const PAYMENT_GATEWAY_KEY_ID = String(process.env.PAYMENT_GATEWAY_KEY_ID || "").trim();
 const PAYMENT_GATEWAY_SECRET = String(process.env.PAYMENT_GATEWAY_SECRET || "").trim();
 const PAYMENT_WEBHOOK_SECRET = String(process.env.PAYMENT_WEBHOOK_SECRET || "").trim();
+const PAYMENT_BYPASS_ENABLED = ["1", "true", "yes", "on"].includes(
+  String(process.env.PAYMENT_BYPASS_ENABLED || "").toLowerCase().trim()
+);
 
 const razorpayClient =
   PAYMENT_GATEWAY_KEY_ID && PAYMENT_GATEWAY_SECRET
@@ -50,6 +53,10 @@ function getGatewayMode() {
   }
 
   return "unknown";
+}
+
+function isBypassEnabled() {
+  return PAYMENT_BYPASS_ENABLED;
 }
 
 function addMonths(timestamp, monthCount) {
@@ -133,14 +140,16 @@ function rawBodyMiddleware(req, _res, next) {
 router.get("/health", (_req, res) => {
   const firebaseAdminReady = getApps().length > 0;
   const gatewayConfigured = isGatewayConfigured();
+  const bypassEnabled = isBypassEnabled();
 
   return res.json({
     status: "ok",
     timestamp: Date.now(),
     payment: {
-      provider: "razorpay",
-      configured: gatewayConfigured,
-      mode: gatewayConfigured ? getGatewayMode() : "not-configured",
+      provider: gatewayConfigured ? "razorpay" : bypassEnabled ? "bypass" : "razorpay",
+      configured: gatewayConfigured || bypassEnabled,
+      mode: gatewayConfigured ? getGatewayMode() : bypassEnabled ? "bypass" : "not-configured",
+      bypassEnabled,
       firebaseAdmin: firebaseAdminReady ? "ready" : "not-configured",
       webhookSecretConfigured: Boolean(PAYMENT_WEBHOOK_SECRET),
     },
@@ -156,13 +165,6 @@ router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
     return res.status(503).json({
       error:
         "Firebase Admin SDK not configured. Add FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_SERVICE_ACCOUNT_PATH to backend .env.",
-    });
-  }
-
-  if (!isGatewayConfigured()) {
-    return res.status(503).json({
-      error:
-        "Razorpay is not configured. Set PAYMENT_GATEWAY_KEY_ID and PAYMENT_GATEWAY_SECRET in backend environment.",
     });
   }
 
@@ -183,8 +185,48 @@ router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
   const safeMonths = normalizeDurationMonths(durationMonths);
   const safePlanId = String(planId).trim();
   const receipt = sanitizeReceiptText(`rcpt_${ownerUid}_${Date.now()}`);
+  const bypassEnabled = isBypassEnabled();
+
+  if (!isGatewayConfigured() && !bypassEnabled) {
+    return res.status(503).json({
+      error:
+        "Razorpay is not configured. Set PAYMENT_GATEWAY_KEY_ID and PAYMENT_GATEWAY_SECRET in backend environment, or enable PAYMENT_BYPASS_ENABLED=true temporarily.",
+    });
+  }
 
   try {
+    const db = getFirestore();
+
+    if (!isGatewayConfigured() && bypassEnabled) {
+      const orderId = `demo_order_${createTransactionId()}`;
+
+      await db.collection("paymentOrders").doc(orderId).set({
+        id: orderId,
+        ownerUid,
+        planId: safePlanId,
+        amountInr: Number(amountInr),
+        amountPaise,
+        durationMonths: safeMonths,
+        status: "created",
+        gatewayProvider: "bypass",
+        gatewayMode: "bypass",
+        createdAt: Date.now(),
+      });
+
+      return res.status(201).json({
+        success: true,
+        bypass: true,
+        order: {
+          id: orderId,
+          amount: amountPaise,
+          currency: "INR",
+        },
+        keyId: "demo_bypass",
+        gatewayMode: "bypass",
+        message: "Temporary payment bypass is enabled. Razorpay checkout was skipped.",
+      });
+    }
+
     const order = await razorpayClient.orders.create({
       amount: amountPaise,
       currency: "INR",
@@ -196,7 +238,6 @@ router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
       },
     });
 
-    const db = getFirestore();
     await db.collection("paymentOrders").doc(order.id).set({
       id: order.id,
       ownerUid,
@@ -227,7 +268,7 @@ router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
     });
   } catch (error) {
     console.error("[payment/create-order] Failed:", error?.message || error);
-    return res.status(500).json({ error: "Failed to create Razorpay order." });
+    return res.status(500).json({ error: "Failed to create payment order." });
   }
 });
 
@@ -239,10 +280,11 @@ router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
     });
   }
 
-  if (!isGatewayConfigured()) {
+  const bypassEnabled = !isGatewayConfigured() && isBypassEnabled();
+  if (!isGatewayConfigured() && !bypassEnabled) {
     return res.status(503).json({
       error:
-        "Razorpay is not configured. Set PAYMENT_GATEWAY_KEY_ID and PAYMENT_GATEWAY_SECRET in backend environment.",
+        "Razorpay is not configured. Set PAYMENT_GATEWAY_KEY_ID and PAYMENT_GATEWAY_SECRET in backend environment, or enable PAYMENT_BYPASS_ENABLED=true temporarily.",
     });
   }
 
@@ -255,14 +297,21 @@ router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
     durationMonths,
   } = req.body ?? {};
 
-  if (!orderId || !paymentId || !signature || !planId || !amountInr || !durationMonths) {
+  const hasRequiredFields = bypassEnabled
+    ? Boolean(orderId && planId && amountInr && durationMonths)
+    : Boolean(orderId && paymentId && signature && planId && amountInr && durationMonths);
+
+  if (!hasRequiredFields) {
     return res.status(400).json({
-      error:
-        "Missing required fields: razorpay_order_id, razorpay_payment_id, razorpay_signature, planId, amountInr, durationMonths.",
+      error: bypassEnabled
+        ? "Missing required fields: razorpay_order_id, planId, amountInr, durationMonths."
+        : "Missing required fields: razorpay_order_id, razorpay_payment_id, razorpay_signature, planId, amountInr, durationMonths.",
     });
   }
 
-  const signatureValid = verifyRazorpaySignature({ orderId, paymentId, signature });
+  const signatureValid = bypassEnabled
+    ? true
+    : verifyRazorpaySignature({ orderId, paymentId, signature });
   if (!signatureValid) {
     return res.status(400).json({ error: "Payment signature verification failed." });
   }
@@ -271,6 +320,9 @@ router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
   const startedAt = Date.now();
   const endsAt = addMonths(startedAt, safeMonths);
   const ownerUid = req.uid;
+  const safeOrderId = String(orderId || `demo_order_${createTransactionId()}`);
+  const safePaymentId = String(paymentId || `demo_payment_${createTransactionId()}`);
+  const safeSignature = bypassEnabled ? "bypass" : String(signature);
 
   const transaction = {
     id: createTransactionId(),
@@ -281,15 +333,17 @@ router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
     subscriptionStartAt: startedAt,
     subscriptionEndAt: endsAt,
     status: "success",
-    gatewayType: `razorpay-${getGatewayMode()}`,
+    gatewayType: bypassEnabled ? "bypass" : `razorpay-${getGatewayMode()}`,
     createdAt: Date.now(),
-    message: "Payment verified and subscription activated.",
+    message: bypassEnabled
+      ? "Temporary payment bypass mode is enabled. Subscription activated without Razorpay."
+      : "Payment verified and subscription activated.",
     gateway: {
-      provider: "razorpay",
-      orderId: String(orderId),
-      paymentId: String(paymentId),
-      signature: String(signature),
-      mode: getGatewayMode(),
+      provider: bypassEnabled ? "bypass" : "razorpay",
+      orderId: safeOrderId,
+      paymentId: safePaymentId,
+      signature: safeSignature,
+      mode: bypassEnabled ? "bypass" : getGatewayMode(),
     },
   };
 
@@ -297,13 +351,14 @@ router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
     const db = getFirestore();
     await Promise.all([
       db.collection("payments").doc(transaction.id).set(transaction),
-      db.collection("paymentOrders").doc(String(orderId)).set(
+      db.collection("paymentOrders").doc(safeOrderId).set(
         {
           status: "verified",
           verifiedAt: Date.now(),
-          paymentId: String(paymentId),
+          paymentId: safePaymentId,
           ownerUid,
           planId: String(planId).trim(),
+          gatewayMode: bypassEnabled ? "bypass" : getGatewayMode(),
         },
         { merge: true }
       ),

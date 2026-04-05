@@ -202,18 +202,42 @@ export async function startTemporaryCheckout({ ownerUid, planId, amountInr, dura
 
   requireBackendUrl();
 
-  const [orderData] = await Promise.all([
-    createOrder({ idToken, planId, amountInr, durationMonths }),
-    loadRazorpayScript(),
-  ]);
+  const orderData = await createOrder({ idToken, planId, amountInr, durationMonths });
 
+  const bypassEnabled = Boolean(
+    orderData?.bypass || String(orderData?.gatewayMode || "").toLowerCase() === "bypass"
+  );
   const razorpayKeyId = String(orderData?.keyId || "");
   const orderId = String(orderData?.order?.id || "");
   const orderAmount = Number(orderData?.order?.amount || 0);
   const orderCurrency = String(orderData?.order?.currency || "INR");
 
-  if (!razorpayKeyId || !orderId || !orderAmount) {
+  if (!orderId || !orderAmount) {
     throw new Error("Payment order response is invalid.");
+  }
+
+  if (bypassEnabled) {
+    const verified = await verifyOrder({
+      idToken,
+      razorpay_order_id: orderId,
+      razorpay_payment_id: `demo_payment_${Date.now()}`,
+      razorpay_signature: "bypass",
+      planId,
+      amountInr,
+      durationMonths,
+    });
+
+    if (verified?.transaction) {
+      return verified.transaction;
+    }
+
+    throw new Error("Temporary payment bypass did not return a transaction record.");
+  }
+
+  await loadRazorpayScript();
+
+  if (!razorpayKeyId) {
+    throw new Error("Razorpay key is missing from payment order response.");
   }
 
   const checkoutResult = await new Promise((resolve, reject) => {
