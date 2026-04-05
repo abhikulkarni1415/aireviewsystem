@@ -15,6 +15,7 @@ import {
   saveRuntimeSettings,
   upsertUserProfileByAdmin,
 } from "../services/adminService";
+import { getAiServiceHealth } from "../services/aiReviewService";
 import {
   getActiveSubscriptionFromPayments,
   getRemainingDurationLabel,
@@ -84,6 +85,7 @@ function AdminConsolePage() {
   const [credentials, setCredentials] = useState(defaultAdminCredentials);
   const [userForm, setUserForm] = useState(defaultUserForm);
   const [runtimeForm, setRuntimeForm] = useState(defaultRuntimeForm);
+  const [aiHealth, setAiHealth] = useState(null);
 
   const [users, setUsers] = useState([]);
   const [reviewLinks, setReviewLinks] = useState([]);
@@ -170,13 +172,14 @@ function AdminConsolePage() {
     setErrorMessage("");
 
     try {
-      const [userList, linkList, submissionList, paymentList, runtimeSettings, supportList] = await Promise.all([
+      const [userList, linkList, submissionList, paymentList, runtimeSettings, supportList, aiHealthStatus] = await Promise.all([
         listAllUsers(),
         listAllReviewLinks(),
         listAllSubmissions(),
         listAllPayments(),
         getRuntimeSettings(),
         listAllContactMessages(),
+        getAiServiceHealth(),
       ]);
 
       setUsers(userList);
@@ -184,10 +187,10 @@ function AdminConsolePage() {
       setSubmissions(submissionList);
       setPayments(paymentList);
       setContactMessages(supportList);
+      setAiHealth(aiHealthStatus);
       setRuntimeForm({
-        aiProvider: runtimeSettings.aiProvider || "",
-        aiModel: runtimeSettings.aiModel || "",
-
+        aiProvider: runtimeSettings.aiProvider || aiHealthStatus?.provider || "",
+        aiModel: runtimeSettings.aiModel || aiHealthStatus?.model || "",
       });
     } catch (error) {
       setErrorMessage(error.message || "Unable to load admin console data.");
@@ -591,10 +594,32 @@ function AdminConsolePage() {
               </label>
 
               <div className="span-2">
+                <div className="inline-actions" style={{ marginBottom: "0.45rem", flexWrap: "wrap" }}>
+                  <span className={`health-pill ${aiHealth?.configured ? "ok" : "fail"}`}>
+                    {aiHealth?.configured ? "API key configured (hidden)" : "API key missing / invalid"}
+                  </span>
+                  <span className={`health-pill ${aiHealth?.reachable ? "ok" : "fail"}`}>
+                    Provider: {aiHealth?.provider || runtimeForm.aiProvider || "unknown"}
+                  </span>
+                  <span className="health-pill ok">
+                    Model: {aiHealth?.model || runtimeForm.aiModel || "default"}
+                  </span>
+                </div>
+
                 <p style={{ fontSize: "0.85rem", color: "var(--color-muted, #888)", margin: 0 }}>
                   AI API key is managed via <code>AI_API_KEY</code> in <code>backend/.env</code>.
-                  It is never stored in or served from the database.
+                  It is intentionally hidden from the admin panel for security.
                 </p>
+
+                {aiHealth?.lastProviderError ? (
+                  <p className="error-text" style={{ marginTop: "0.55rem" }}>
+                    Last provider error: {aiHealth.lastProviderError}
+                  </p>
+                ) : (
+                  <p className="small-note" style={{ marginTop: "0.55rem" }}>
+                    Last successful provider call: {formatDate(aiHealth?.lastSuccessfulAt)}
+                  </p>
+                )}
               </div>
 
               <div className="span-2 inline-actions">

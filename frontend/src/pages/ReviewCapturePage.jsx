@@ -138,12 +138,22 @@ function ReviewCapturePage() {
     };
   }, [slug]);
 
+  useEffect(() => {
+    setExtraNotes("");
+    setReviewText("");
+    setCopied(false);
+    setStatusMessage("");
+    setErrorMessage("");
+    setFeedbackSubmitted(false);
+  }, [slug]);
+
   // Generate an initial suggestion once the page data is loaded.
   useEffect(() => {
     if (!loadingPage && reviewLink && !reviewText && !linkExpired) {
       void generateReview(rating);
     }
-  }, [loadingPage, reviewLink, linkExpired]);
+  }, [loadingPage, reviewLink, linkExpired, reviewText, rating]);
+
   // Cleanup debounce timer on unmount
   useEffect(() => {
     return () => {
@@ -445,6 +455,10 @@ function ReviewCapturePage() {
 
         {errorMessage && <p className="error-text">{errorMessage}</p>}
         {statusMessage && <p className="success-text">{statusMessage}</p>}
+
+        <p className="review-powered-by small-note">
+          Powered by <a href="https://wordonmap.com" target="_blank" rel="noreferrer">WordOnMap</a>
+        </p>
       </div>
     </section>
   );

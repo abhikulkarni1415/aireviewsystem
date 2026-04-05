@@ -41,6 +41,9 @@ export async function getAiServiceHealth() {
       configured: Boolean(payload?.ai?.configured),
       provider: String(payload?.ai?.provider || "unknown"),
       model: String(payload?.ai?.model || ""),
+      keyStatus: String(payload?.ai?.keyStatus || "unknown"),
+      lastProviderError: String(payload?.ai?.lastProviderError || ""),
+      lastSuccessfulAt: Number(payload?.ai?.lastSuccessfulAt || 0),
       raw: payload,
     };
   } catch (error) {
@@ -119,6 +122,14 @@ function normalizeExtraNotes(extraNotes) {
     .slice(0, 140);
 }
 
+function pickVariation(options = []) {
+  if (!Array.isArray(options) || options.length === 0) {
+    return "";
+  }
+
+  return options[Math.floor(Math.random() * options.length)] || options[0];
+}
+
 function buildFallbackReview({ rating, businessProfile, customerName, extraNotes }) {
   const tone = toneFromRating(rating);
   const businessName = businessProfile?.businessName || "this business";
@@ -128,17 +139,46 @@ function buildFallbackReview({ rating, businessProfile, customerName, extraNotes
 
   if (normalizedNotes) {
     if (rating >= 4) {
-      return `${customerIntro}${businessName} was ${tone.adjective}. I especially liked ${normalizedNotes}. ${tone.recommendation} this place.`;
+      const leadIn = pickVariation([
+        "I especially liked",
+        "What stood out most was",
+        "I really appreciated",
+      ]);
+      const closing = pickVariation([
+        "Highly recommend this place.",
+        "Would happily recommend this place.",
+        "Definitely worth recommending.",
+      ]);
+      return `${customerIntro}${businessName} was ${tone.adjective}. ${leadIn} ${normalizedNotes}. ${closing}`;
     }
 
     if (rating >= 3) {
-      return `${customerIntro}${businessName} was ${tone.adjective} overall. I appreciated ${normalizedNotes}. ${tone.recommendation} this place.`;
+      const leadIn = pickVariation([
+        "I appreciated",
+        "One nice touch was",
+        "I liked",
+      ]);
+      const closing = pickVariation([
+        "Would recommend this place.",
+        "It is worth trying.",
+        "I would still recommend it.",
+      ]);
+      return `${customerIntro}${businessName} was ${tone.adjective} overall. ${leadIn} ${normalizedNotes}. ${closing}`;
     }
 
-    return `${customerIntro}${businessName} had a ${tone.adjective} experience overall. One concern was ${normalizedNotes}.`;
+    const concernLead = pickVariation([
+      "One concern was",
+      "The main issue was",
+      "A challenge for me was",
+    ]);
+    return `${customerIntro}${businessName} had a ${tone.adjective} experience overall. ${concernLead} ${normalizedNotes}.`;
   }
 
-  return `${customerIntro}${businessName} was ${tone.adjective}. Great team for ${productSentence}. ${tone.recommendation} this place.`;
+  return `${customerIntro}${pickVariation([
+    `${businessName} was ${tone.adjective}. Great team for ${productSentence}. ${tone.recommendation} this place.`,
+    `Had a ${tone.adjective} experience with ${businessName}. Very nice for ${productSentence}. ${tone.recommendation} this place.`,
+    `${businessName} ${tone.outcome}. Good option for ${productSentence}. ${tone.recommendation} this place.`,
+  ])}`;
 }
 
 function sanitizeGeneratedReview(text) {

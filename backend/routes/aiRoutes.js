@@ -7,6 +7,11 @@ const router = Router();
 const AI_PROVIDER = String(process.env.AI_PROVIDER || "demo").toLowerCase().trim();
 const AI_API_KEY = String(process.env.AI_API_KEY || "");
 const AI_MODEL = String(process.env.AI_MODEL || "").trim();
+const aiRuntimeState = {
+  lastProviderError: "",
+  lastSuccessfulAt: 0,
+  lastAttemptAt: 0,
+};
 
 /** Tighter rate limit on AI generation (20 req/min per IP). */
 const aiLimiter = rateLimit({
@@ -20,6 +25,13 @@ const aiLimiter = rateLimit({
 // ---------------------------------------------------------------------------
 // Helpers (mirror the frontend logic so fallback reviews are consistent)
 // ---------------------------------------------------------------------------
+
+function getKeyStatus() {
+  if (AI_PROVIDER === "demo") return "demo-mode";
+  if (!AI_API_KEY) return "missing";
+  if (AI_API_KEY.startsWith("TEMP_")) return "placeholder";
+  return "configured";
+}
 
 function canCallProvider() {
   const isEmpty = !AI_API_KEY;
@@ -36,6 +48,10 @@ router.get("/health", (_req, res) => {
       provider: AI_PROVIDER,
       model: AI_MODEL || (AI_PROVIDER === "groq" ? "llama-3.1-8b-instant" : "gpt-4o-mini"),
       configured: canCallProvider(),
+      keyStatus: getKeyStatus(),
+      lastProviderError: aiRuntimeState.lastProviderError,
+      lastSuccessfulAt: aiRuntimeState.lastSuccessfulAt,
+      lastAttemptAt: aiRuntimeState.lastAttemptAt,
     },
   });
 });
@@ -64,6 +80,14 @@ function normalizeExtraNotes(extraNotes) {
     .slice(0, 140);
 }
 
+function pickVariation(options = []) {
+  if (!Array.isArray(options) || options.length === 0) {
+    return "";
+  }
+
+  return options[Math.floor(Math.random() * options.length)] || options[0];
+}
+
 function buildFallbackReview({ rating, businessProfile, customerName, extraNotes }) {
   const tone = toneFromRating(rating);
   const businessName = businessProfile?.businessName || "this business";
@@ -73,17 +97,46 @@ function buildFallbackReview({ rating, businessProfile, customerName, extraNotes
 
   if (normalizedNotes) {
     if (rating >= 4) {
-      return `${customerIntro}${businessName} was ${tone.adjective}. I especially liked ${normalizedNotes}. ${tone.recommendation} this place.`;
+      const leadIn = pickVariation([
+        "I especially liked",
+        "What stood out most was",
+        "I really appreciated",
+      ]);
+      const closing = pickVariation([
+        "Highly recommend this place.",
+        "Would happily recommend this place.",
+        "Definitely worth recommending.",
+      ]);
+      return `${customerIntro}${businessName} was ${tone.adjective}. ${leadIn} ${normalizedNotes}. ${closing}`;
     }
 
     if (rating >= 3) {
-      return `${customerIntro}${businessName} was ${tone.adjective} overall. I appreciated ${normalizedNotes}. ${tone.recommendation} this place.`;
+      const leadIn = pickVariation([
+        "I appreciated",
+        "One nice touch was",
+        "I liked",
+      ]);
+      const closing = pickVariation([
+        "Would recommend this place.",
+        "It is worth trying.",
+        "I would still recommend it.",
+      ]);
+      return `${customerIntro}${businessName} was ${tone.adjective} overall. ${leadIn} ${normalizedNotes}. ${closing}`;
     }
 
-    return `${customerIntro}${businessName} had a ${tone.adjective} experience overall. One concern was ${normalizedNotes}.`;
+    const concernLead = pickVariation([
+      "One concern was",
+      "The main issue was",
+      "A challenge for me was",
+    ]);
+    return `${customerIntro}${businessName} had a ${tone.adjective} experience overall. ${concernLead} ${normalizedNotes}.`;
   }
 
-  return `${customerIntro}${businessName} was ${tone.adjective}. Great team for ${productSentence}. ${tone.recommendation} this place.`;
+  return `${customerIntro}${pickVariation([
+    `${businessName} was ${tone.adjective}. Great team for ${productSentence}. ${tone.recommendation} this place.`,
+    `Had a ${tone.adjective} experience with ${businessName}. Very nice for ${productSentence}. ${tone.recommendation} this place.`,
+    `${businessName} ${tone.outcome}. Good option for ${productSentence}. ${tone.recommendation} this place.`,
+  ])}`;
 }
 
 function sanitizeReview(text) {
@@ -172,6 +225,8 @@ router.post("/generate-review", aiLimiter, async (req, res) => {
   const timeoutId = setTimeout(() => controller.abort(), 20_000);
 
   try {
+    aiRuntimeState.lastAttemptAt = Date.now();
+
     const response = await fetch(requestConfig.endpoint, {
       method: "POST",
       headers: {
@@ -213,6 +268,8 @@ router.post("/generate-review", aiLimiter, async (req, res) => {
     if (typeof text === "string" && text.trim()) {
       const cleaned = sanitizeReview(text);
       if (cleaned) {
+        aiRuntimeState.lastProviderError = "";
+        aiRuntimeState.lastSuccessfulAt = Date.now();
         return res.json({ text: cleaned, topKeywords: topKeywords || [], provider: AI_PROVIDER });
       }
     }
@@ -222,15 +279,19 @@ router.post("/generate-review", aiLimiter, async (req, res) => {
     clearTimeout(timeoutId);
 
     if (error?.name === "AbortError") {
+      aiRuntimeState.lastProviderError = "AI request timed out.";
       return res.status(504).json({ error: "AI request timed out." });
     }
+
+    const fallbackReason = error instanceof Error ? error.message : "AI provider unavailable.";
+    aiRuntimeState.lastProviderError = fallbackReason;
 
     // Fallback to demo review so the user always gets a result
     return res.json({
       text: buildFallbackReview({ rating: safeRating, businessProfile, customerName, extraNotes }),
       topKeywords: topKeywords || [],
       provider: "demo",
-      fallbackReason: error instanceof Error ? error.message : "AI provider unavailable.",
+      fallbackReason,
     });
   }
 });

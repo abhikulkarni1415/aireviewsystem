@@ -1307,6 +1307,16 @@ button {
   gap: 0.9rem;
 }
 
+.review-powered-by {
+  margin: 0.35rem 0 0;
+  text-align: center;
+}
+
+.review-powered-by a {
+  color: var(--primary-deep);
+  font-weight: 700;
+}
+
 .back-link {
   display: inline-flex;
   width: fit-content;
