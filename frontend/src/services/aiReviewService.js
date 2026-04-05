@@ -7,16 +7,15 @@
 import { generateSeoKeywords } from "./seoKeywordService";
 
 const RAW_BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").trim();
-const BACKEND_URL =
+const SHOULD_USE_PROXY =
   typeof window !== "undefined" &&
   window.location.protocol === "https:" &&
-  RAW_BACKEND_URL.startsWith("http://")
-    ? ""
-    : RAW_BACKEND_URL.replace(/\/$/, "");
+  RAW_BACKEND_URL.startsWith("http://");
+const BACKEND_URL = SHOULD_USE_PROXY ? "" : RAW_BACKEND_URL.replace(/\/$/, "");
 const IS_PRODUCTION = Boolean(import.meta.env.PROD);
 
 export async function getAiServiceHealth() {
-  if (!BACKEND_URL) {
+  if (!BACKEND_URL && !SHOULD_USE_PROXY) {
     return {
       reachable: false,
       configured: false,

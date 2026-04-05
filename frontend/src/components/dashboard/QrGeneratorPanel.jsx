@@ -5,7 +5,14 @@ import { resolveGooglePlaceId } from "../../services/profileService";
 
 const TEMP_PLACE_ID_FINDER_URL = "http://localhost:5175";
 const MAX_PLACE_ID_RETRIES = 3;
-const PUBLIC_APP_URL = String(import.meta.env.VITE_PUBLIC_APP_URL || "https://wordonmap.com").replace(/\/$/, "");
+const RAW_PUBLIC_APP_URL = String(import.meta.env.VITE_PUBLIC_APP_URL || "").trim();
+const PUBLIC_APP_URL = (
+  (typeof window !== "undefined" &&
+  import.meta.env.PROD &&
+  /https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(RAW_PUBLIC_APP_URL)
+    ? window.location.origin
+    : RAW_PUBLIC_APP_URL || "https://wordonmap.com")
+).replace(/\/$/, "");
 
 function formatDate(timestamp) {
   if (!timestamp) {

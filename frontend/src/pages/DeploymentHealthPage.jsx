@@ -10,7 +10,13 @@ const BACKEND_URL =
   RAW_BACKEND_URL.startsWith("http://")
     ? `${window.location.origin}/api`
     : RAW_BACKEND_URL;
-const FRONTEND_URL = String(import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin).trim();
+const RAW_FRONTEND_URL = String(import.meta.env.VITE_PUBLIC_APP_URL || "").trim();
+const FRONTEND_URL =
+  typeof window !== "undefined" &&
+  import.meta.env.PROD &&
+  /https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(RAW_FRONTEND_URL)
+    ? window.location.origin
+    : String(RAW_FRONTEND_URL || window.location.origin).trim();
 
 function StatusPill({ ok, label }) {
   return <span className={`health-pill ${ok ? "ok" : "fail"}`}>{label}</span>;
