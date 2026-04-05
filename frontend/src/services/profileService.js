@@ -13,7 +13,13 @@ import {
 import { db, isFirebaseEnabled } from "./firebase";
 import { createLocalId } from "./storageService";
 
-const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
+const RAW_BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").trim();
+const BACKEND_URL =
+  typeof window !== "undefined" &&
+  window.location.protocol === "https:" &&
+  RAW_BACKEND_URL.startsWith("http://")
+    ? ""
+    : RAW_BACKEND_URL.replace(/\/$/, "");
 const GOOGLE_MAPS_API_KEY = String(import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "").trim();
 let googleMapsScriptPromise = null;
 

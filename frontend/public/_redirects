@@ -1,4 +1,2 @@
-
-
-
+/api/* http://44.221.63.251:3001/api/:splat 200
 /* /index.html 200

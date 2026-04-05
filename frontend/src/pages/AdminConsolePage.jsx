@@ -260,7 +260,11 @@ function AdminConsolePage() {
         try {
           const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
           if (idToken) {
-            const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "";
+            const rawBackendUrl = String(import.meta.env.VITE_BACKEND_URL || "").trim();
+            const BACKEND_URL =
+              window.location.protocol === "https:" && rawBackendUrl.startsWith("http://")
+                ? ""
+                : rawBackendUrl.replace(/\/$/, "");
             await fetch(`${BACKEND_URL}/api/admin/bootstrap`, {
               method: "POST",
               headers: { Authorization: `Bearer ${idToken}` },

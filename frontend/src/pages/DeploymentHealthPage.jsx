@@ -3,7 +3,13 @@ import { RefreshCw } from "lucide-react";
 import { getAiServiceHealth } from "../services/aiReviewService";
 import { getPaymentGatewayHealth } from "../services/paymentService";
 
-const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").trim();
+const RAW_BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").trim();
+const BACKEND_URL =
+  typeof window !== "undefined" &&
+  window.location.protocol === "https:" &&
+  RAW_BACKEND_URL.startsWith("http://")
+    ? `${window.location.origin}/api`
+    : RAW_BACKEND_URL;
 const FRONTEND_URL = String(import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin).trim();
 
 function StatusPill({ ok, label }) {

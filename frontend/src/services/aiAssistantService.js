@@ -1,4 +1,10 @@
-const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
+const RAW_BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").trim();
+const BACKEND_URL =
+  typeof window !== "undefined" &&
+  window.location.protocol === "https:" &&
+  RAW_BACKEND_URL.startsWith("http://")
+    ? ""
+    : RAW_BACKEND_URL.replace(/\/$/, "");
 
 function buildFallbackAnswer(message) {
   const question = String(message || "").toLowerCase();

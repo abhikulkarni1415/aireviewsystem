@@ -3,7 +3,13 @@ import { db, isFirebaseEnabled, auth } from "./firebase";
 
 // Payment gateway key is intentionally NOT stored here.
 // Checkout is processed server-side via /api/payment/checkout.
-const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
+const RAW_BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").trim();
+const BACKEND_URL =
+  typeof window !== "undefined" &&
+  window.location.protocol === "https:" &&
+  RAW_BACKEND_URL.startsWith("http://")
+    ? ""
+    : RAW_BACKEND_URL.replace(/\/$/, "");
 const IS_PRODUCTION = Boolean(import.meta.env.PROD);
 const RAZORPAY_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 const CHECKOUT_TIMEOUT_MS = 2 * 60 * 1000;
