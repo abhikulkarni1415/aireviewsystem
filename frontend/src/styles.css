@@ -1544,6 +1544,78 @@ button {
   gap: 0.75rem;
 }
 
+.health-env-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 1.2rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(20, 93, 168, 0.04);
+}
+
+.health-check-list {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.health-check-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  background: #fff;
+}
+
+.health-check-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.health-check-title-row h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.health-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 62px;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.health-pill.ok {
+  color: #166534;
+  background: rgba(22, 163, 74, 0.16);
+}
+
+.health-pill.fail {
+  color: #991b1b;
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.spin {
+  animation: spinIcon 1s linear infinite;
+}
+
+@keyframes spinIcon {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes riseIn {
   from {
     opacity: 0;
@@ -1610,6 +1682,10 @@ button {
   }
 
   .feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .health-env-grid {
     grid-template-columns: 1fr;
   }
 

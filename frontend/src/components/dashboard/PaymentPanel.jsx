@@ -33,8 +33,8 @@ function PaymentPanel({ onStartCheckout, latestPayment, processing }) {
             <button
               type="button"
               className="btn btn-small btn-primary"
-              disabled={processing}
               onClick={() => onStartCheckout(plan)}
+              aria-disabled={processing}
             >
               <CreditCard size={14} />
               {processing ? "Processing..." : "Activate Subscription"}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PaymentPanel from "../components/dashboard/PaymentPanel";
 import ProfilePanel from "../components/dashboard/ProfilePanel";
 import QrGeneratorPanel from "../components/dashboard/QrGeneratorPanel";
@@ -62,6 +62,8 @@ function UserDashboardPage() {
   const [payments, setPayments] = useState([]);
   const [latestPayment, setLatestPayment] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState("");
+  const checkoutLockRef = useRef(false);
+  const checkoutLockTimeoutRef = useRef(null);
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -183,9 +185,25 @@ function UserDashboardPage() {
   };
 
   const handleStartCheckout = async (plan) => {
-    if (!user?.uid) {
+    if (checkoutLockRef.current) {
+      setFeedbackMessage("Checkout is already in progress. Please complete or close the payment popup.");
       return;
     }
+
+    if (!user?.uid) {
+      setFeedbackMessage("Your session is not ready yet. Please sign in again and retry checkout.");
+      return;
+    }
+
+    checkoutLockRef.current = true;
+    if (checkoutLockTimeoutRef.current) {
+      window.clearTimeout(checkoutLockTimeoutRef.current);
+    }
+    checkoutLockTimeoutRef.current = window.setTimeout(() => {
+      checkoutLockRef.current = false;
+      setProcessingPayment(false);
+      setFeedbackMessage("Checkout timed out. Please try again.");
+    }, 2 * 60 * 1000);
 
     setProcessingPayment(true);
     setFeedbackMessage("");
@@ -219,9 +237,22 @@ function UserDashboardPage() {
     } catch (error) {
       setFeedbackMessage(error.message || "Unable to start checkout.");
     } finally {
+      if (checkoutLockTimeoutRef.current) {
+        window.clearTimeout(checkoutLockTimeoutRef.current);
+        checkoutLockTimeoutRef.current = null;
+      }
+      checkoutLockRef.current = false;
       setProcessingPayment(false);
     }
   };
+
+  useEffect(() => {
+    return () => {
+      if (checkoutLockTimeoutRef.current) {
+        window.clearTimeout(checkoutLockTimeoutRef.current);
+      }
+    };
+  }, []);
 
   return (
     <section className="container page-block dashboard-layout">

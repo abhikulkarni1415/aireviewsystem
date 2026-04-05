@@ -28,6 +28,18 @@ function canCallProvider() {
   return ["openai", "groq"].includes(AI_PROVIDER);
 }
 
+router.get("/health", (_req, res) => {
+  return res.json({
+    status: "ok",
+    timestamp: Date.now(),
+    ai: {
+      provider: AI_PROVIDER,
+      model: AI_MODEL || (AI_PROVIDER === "groq" ? "llama-3.1-8b-instant" : "gpt-4o-mini"),
+      configured: canCallProvider(),
+    },
+  });
+});
+
 function toneFromRating(rating) {
   if (rating >= 5) return { adjective: "amazing", outcome: "exceeded my expectations", recommendation: "highly recommend" };
   if (rating >= 4) return { adjective: "very good", outcome: "was a great experience", recommendation: "recommend" };

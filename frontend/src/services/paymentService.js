@@ -4,6 +4,107 @@ import { db, isFirebaseEnabled, auth } from "./firebase";
 // Payment gateway key is intentionally NOT stored here.
 // Checkout is processed server-side via /api/payment/checkout.
 const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
+const IS_PRODUCTION = Boolean(import.meta.env.PROD);
+const RAZORPAY_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
+const CHECKOUT_TIMEOUT_MS = 2 * 60 * 1000;
+let razorpayScriptPromise = null;
+
+function requireBackendUrl() {
+  if (!BACKEND_URL) {
+    throw new Error(
+      "VITE_BACKEND_URL is missing. Set it to your deployed backend URL in Netlify environment variables."
+    );
+  }
+}
+
+async function parseJsonOrThrow(response, fallbackMessage) {
+  const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+  if (!contentType.includes("application/json")) {
+    throw new Error(`${fallbackMessage} Received non-JSON response.`);
+  }
+
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload?.error || `${fallbackMessage} (${response.status})`);
+  }
+
+  return payload;
+}
+
+function loadRazorpayScript() {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Razorpay checkout is only available in browser."));
+  }
+
+  if (window.Razorpay) {
+    return Promise.resolve(window.Razorpay);
+  }
+
+  if (razorpayScriptPromise) {
+    return razorpayScriptPromise;
+  }
+
+  razorpayScriptPromise = new Promise((resolve, reject) => {
+    const existingScript = document.querySelector('script[data-razorpay-checkout="true"]');
+    if (existingScript) {
+      existingScript.addEventListener("load", () => resolve(window.Razorpay));
+      existingScript.addEventListener("error", () => reject(new Error("Failed to load Razorpay checkout SDK.")));
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = RAZORPAY_SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    script.dataset.razorpayCheckout = "true";
+    script.onload = () => resolve(window.Razorpay);
+    script.onerror = () => reject(new Error("Failed to load Razorpay checkout SDK."));
+    document.head.appendChild(script);
+  });
+
+  return razorpayScriptPromise;
+}
+
+async function createOrder({ idToken, planId, amountInr, durationMonths }) {
+  const response = await fetch(`${BACKEND_URL}/api/payment/create-order`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ planId, amountInr, durationMonths }),
+  });
+
+  return parseJsonOrThrow(response, "Unable to create payment order.");
+}
+
+async function verifyOrder({
+  idToken,
+  razorpay_order_id,
+  razorpay_payment_id,
+  razorpay_signature,
+  planId,
+  amountInr,
+  durationMonths,
+}) {
+  const response = await fetch(`${BACKEND_URL}/api/payment/verify`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      planId,
+      amountInr,
+      durationMonths,
+    }),
+  });
+
+  return parseJsonOrThrow(response, "Unable to verify payment.");
+}
 
 function normalizeFirestoreError(error, fallbackMessage) {
   const errorCode = typeof error?.code === "string" ? error.code : "";
@@ -94,85 +195,147 @@ export function getActiveSubscriptionFromPayments(paymentList) {
 }
 
 export async function startTemporaryCheckout({ ownerUid, planId, amountInr, durationMonths }) {
-  // Prefer backend checkout (keeps payment gateway key server-side).
-  try {
-    const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
+  const idToken = auth?.currentUser ? await auth.currentUser.getIdToken() : null;
+  if (!idToken) {
+    throw new Error("Please sign in again before starting checkout.");
+  }
 
-    if (idToken) {
-      const response = await fetch(`${BACKEND_URL}/api/payment/checkout`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${idToken}`,
+  requireBackendUrl();
+
+  const [orderData] = await Promise.all([
+    createOrder({ idToken, planId, amountInr, durationMonths }),
+    loadRazorpayScript(),
+  ]);
+
+  const razorpayKeyId = String(orderData?.keyId || "");
+  const orderId = String(orderData?.order?.id || "");
+  const orderAmount = Number(orderData?.order?.amount || 0);
+  const orderCurrency = String(orderData?.order?.currency || "INR");
+
+  if (!razorpayKeyId || !orderId || !orderAmount) {
+    throw new Error("Payment order response is invalid.");
+  }
+
+  const checkoutResult = await new Promise((resolve, reject) => {
+    let settled = false;
+    const timeoutId = window.setTimeout(() => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      reject(new Error("Payment session timed out. Please try checkout again."));
+    }, CHECKOUT_TIMEOUT_MS);
+
+    const resolveOnce = (payload) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      window.clearTimeout(timeoutId);
+      resolve(payload);
+    };
+
+    const rejectOnce = (error) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      window.clearTimeout(timeoutId);
+      reject(error instanceof Error ? error : new Error(String(error)));
+    };
+
+    const razorpay = new window.Razorpay({
+      key: razorpayKeyId,
+      amount: orderAmount,
+      currency: orderCurrency,
+      name: "WordOnMap",
+      description: `${planId} subscription`,
+      order_id: orderId,
+      handler: (responsePayload) => {
+        resolveOnce(responsePayload);
+      },
+      modal: {
+        ondismiss: () => {
+          rejectOnce(new Error("Payment popup was closed before completion."));
         },
-        body: JSON.stringify({ ownerUid, planId, amountInr, durationMonths }),
-      });
+      },
+      prefill: {
+        name: auth?.currentUser?.displayName || "",
+        email: auth?.currentUser?.email || "",
+        contact: auth?.currentUser?.phoneNumber || "",
+      },
+      notes: {
+        ownerUid: String(ownerUid || ""),
+        planId: String(planId || ""),
+      },
+      theme: {
+        color: "#145da8",
+      },
+    });
 
-      if (response.ok) {
-        const data = await response.json();
-        if (data?.transaction) return data.transaction;
-      }
+    razorpay.on("payment.failed", (failurePayload) => {
+      const failureMessage =
+        failurePayload?.error?.description ||
+        failurePayload?.error?.reason ||
+        "Payment failed. Please try again.";
+      rejectOnce(new Error(String(failureMessage)));
+    });
 
-      if (response.status >= 400 && response.status < 500) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err?.error || "Checkout request rejected.");
-      }
+    try {
+      razorpay.open();
+    } catch (error) {
+      rejectOnce(error instanceof Error ? error : new Error("Unable to open payment popup."));
     }
-  } catch (error) {
-    // Re-throw client errors (4xx) — no fallback for auth/validation failures.
-    if (
-      error.message &&
-      !error.message.includes("fetch") &&
-      !error.message.includes("network") &&
-      !error.message.includes("unreachable")
-    ) {
-      throw error;
-    }
-  }
+  });
 
-  // Fallback: write directly to Firestore when backend is unreachable (dev / demo mode).
-  if (!isFirebaseEnabled || !db) {
-    throw new Error(
-      "Firebase is not configured. Please set valid VITE_FIREBASE_* values in .env."
-    );
-  }
-
-  const { doc, setDoc } = await import("firebase/firestore");
-  const { createLocalId } = await import("./storageService");
-
-  function addMonthsFallback(timestamp, monthCount) {
-    const d = new Date(Number(timestamp) || Date.now());
-    d.setMonth(d.getMonth() + Number(monthCount || 0));
-    return d.getTime();
-  }
-
-  function normalizeDurationMonthsFallback(durationMonths) {
-    const parsed = Number(durationMonths);
-    if (!Number.isFinite(parsed) || parsed <= 0) return 1;
-    return Math.max(1, Math.round(parsed));
-  }
-
-  const safeMonths = normalizeDurationMonthsFallback(durationMonths);
-  const startedAt = Date.now();
-  const transaction = {
-    id: createLocalId("txn"),
-    ownerUid,
+  const verified = await verifyOrder({
+    idToken,
+    razorpay_order_id: checkoutResult?.razorpay_order_id,
+    razorpay_payment_id: checkoutResult?.razorpay_payment_id,
+    razorpay_signature: checkoutResult?.razorpay_signature,
     planId,
     amountInr,
-    durationMonths: safeMonths,
-    subscriptionStartAt: startedAt,
-    subscriptionEndAt: addMonthsFallback(startedAt, safeMonths),
-    status: "success",
-    gatewayType: "demo-placeholder",
-    createdAt: Date.now(),
-    message: "Demo checkout (backend unreachable).",
-  };
+    durationMonths,
+  });
+
+  if (verified?.transaction) {
+    return verified.transaction;
+  }
+
+  throw new Error("Payment verification did not return a transaction record.");
+}
+
+export async function getPaymentGatewayHealth() {
+  if (!BACKEND_URL) {
+    return {
+      reachable: false,
+      configured: false,
+      mode: "unknown",
+      message: "VITE_BACKEND_URL is missing.",
+    };
+  }
 
   try {
-    await setDoc(doc(db, "payments", transaction.id), transaction);
-    return transaction;
+    const response = await fetch(`${BACKEND_URL}/api/payment/health`);
+    const payload = await parseJsonOrThrow(response, "Payment health check failed.");
+    return {
+      reachable: true,
+      configured: Boolean(payload?.payment?.configured),
+      mode: String(payload?.payment?.mode || "unknown"),
+      firebaseAdmin: String(payload?.payment?.firebaseAdmin || "unknown"),
+      webhookSecretConfigured: Boolean(payload?.payment?.webhookSecretConfigured),
+      raw: payload,
+    };
   } catch (error) {
-    throw normalizeFirestoreError(error, "Unable to save payment transaction.");
+    return {
+      reachable: false,
+      configured: false,
+      mode: "unknown",
+      message: error instanceof Error ? error.message : "Payment health check failed.",
+    };
   }
 }
 

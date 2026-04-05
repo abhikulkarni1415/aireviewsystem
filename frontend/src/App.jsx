@@ -11,6 +11,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import ReviewCapturePage from "./pages/ReviewCapturePage";
 import UserDashboardPage from "./pages/UserDashboardPage";
+import DeploymentHealthPage from "./pages/DeploymentHealthPage";
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/deployment-health" element={<DeploymentHealthPage />} />
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/adminConsole" element={<AdminConsolePage />} />
             <Route path="/adminConsole/user/:uid" element={<AdminUserProfilePage />} />

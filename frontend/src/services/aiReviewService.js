@@ -7,6 +7,46 @@
 import { generateSeoKeywords } from "./seoKeywordService";
 
 const BACKEND_URL = String(import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
+const IS_PRODUCTION = Boolean(import.meta.env.PROD);
+
+export async function getAiServiceHealth() {
+  if (!BACKEND_URL) {
+    return {
+      reachable: false,
+      configured: false,
+      provider: "unknown",
+      message: "VITE_BACKEND_URL is missing.",
+    };
+  }
+
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/ai/health`);
+    const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+    if (!contentType.includes("application/json")) {
+      throw new Error("AI health endpoint returned non-JSON response.");
+    }
+
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload?.error || `AI health request failed (${response.status}).`);
+    }
+
+    return {
+      reachable: true,
+      configured: Boolean(payload?.ai?.configured),
+      provider: String(payload?.ai?.provider || "unknown"),
+      model: String(payload?.ai?.model || ""),
+      raw: payload,
+    };
+  } catch (error) {
+    return {
+      reachable: false,
+      configured: false,
+      provider: "unknown",
+      message: error instanceof Error ? error.message : "AI health check failed.",
+    };
+  }
+}
 
 function productsAsText(productList) {
   if (!Array.isArray(productList) || productList.length === 0) {
@@ -155,21 +195,37 @@ export async function generateAiReviewSuggestion({
       }),
     });
 
-    if (response.ok) {
-      const data = await response.json();
-      if (data?.text) {
-        return {
-          text: data.text,
-          keywords: seoData.keywords,
-          topKeywords: seoData.topKeywords,
-          keywordScores: seoData.keywordScores,
-          provider: data.provider || "backend",
-          ...(data.fallbackReason ? { fallbackReason: data.fallbackReason } : {}),
-        };
-      }
+    const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+    if (!contentType.includes("application/json")) {
+      throw new Error("AI backend returned a non-JSON response. Check VITE_BACKEND_URL and Netlify API routing.");
     }
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data?.error || `AI request failed (${response.status}).`);
+    }
+
+    if (data?.text) {
+      return {
+        text: data.text,
+        keywords: seoData.keywords,
+        topKeywords: seoData.topKeywords,
+        keywordScores: seoData.keywordScores,
+        provider: data.provider || "backend",
+        ...(data.fallbackReason ? { fallbackReason: data.fallbackReason } : {}),
+      };
+    }
+
+    throw new Error("AI backend response is missing review text.");
   } catch (_) {
-    // Network error — fall through to local fallback below.
+    if (IS_PRODUCTION) {
+      throw new Error(
+        "AI service is not reachable in production. Set VITE_BACKEND_URL to your deployed backend and allow your Netlify origin in backend CORS."
+      );
+    }
+
+    // Development fallback when backend is unavailable.
   }
 
   return {
