@@ -35,6 +35,41 @@ function buildReviewPageUrl(slug) {
   return `${PUBLIC_APP_URL}/r/${slug}`;
 }
 
+function drawRoundedRect(context, x, y, width, height, radius, fill = true) {
+  context.beginPath();
+  context.moveTo(x + radius, y);
+  context.lineTo(x + width - radius, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + radius);
+  context.lineTo(x + width, y + height - radius);
+  context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  context.lineTo(x + radius, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - radius);
+  context.lineTo(x, y + radius);
+  context.quadraticCurveTo(x, y, x + radius, y);
+  context.closePath();
+
+  if (fill) {
+    context.fill();
+  } else {
+    context.stroke();
+  }
+}
+
+function drawHexagonPath(context, centerX, centerY, width, height) {
+  const halfWidth = width / 2;
+  const halfHeight = height / 2;
+  const shoulder = height * 0.18;
+
+  context.beginPath();
+  context.moveTo(centerX, centerY - halfHeight);
+  context.lineTo(centerX + halfWidth, centerY - halfHeight + shoulder);
+  context.lineTo(centerX + halfWidth, centerY + halfHeight - shoulder);
+  context.lineTo(centerX, centerY + halfHeight);
+  context.lineTo(centerX - halfWidth, centerY + halfHeight - shoulder);
+  context.lineTo(centerX - halfWidth, centerY - halfHeight + shoulder);
+  context.closePath();
+}
+
 function QrGeneratorPanel({
   profile,
   links,
@@ -55,11 +90,8 @@ function QrGeneratorPanel({
   const latestLink = useMemo(() => links[0] || null, [links]);
   const isProfileComplete = missingProfileFields.length === 0;
   const qrBusinessName =
-    String(profile?.businessName || latestLink?.businessName || "Business Name").trim() ||
+    String(latestLink?.businessName || profile?.businessName || "Business Name").trim() ||
     "Business Name";
-  const qrBrandDomain = String(PUBLIC_APP_URL)
-    .replace(/^https?:\/\//i, "")
-    .replace(/^www\./i, "");
 
   const handleResolveAndPreview = async (event) => {
     event.preventDefault();
@@ -166,18 +198,12 @@ function QrGeneratorPanel({
 
       const image = new Image();
       image.onload = () => {
-        const padding = 20;
-        const topContentHeight = 110;
-        const qrTopGap = 20;
-        const businessNameHeight = 48;
-        const headingLine1 = "WordOnMap";
-        const headingLine2 = "AI Google Review Insights";
-        const headingLine3 = qrBrandDomain;
-        const safeBusinessName = qrBusinessName.slice(0, 48);
+        const safeBusinessName =
+          qrBusinessName.length > 42 ? `${qrBusinessName.slice(0, 39)}…` : qrBusinessName;
 
         const canvas = document.createElement("canvas");
-        canvas.width = Math.max(460, image.width + padding * 2);
-        canvas.height = topContentHeight + qrTopGap + image.height + businessNameHeight + padding;
+        canvas.width = 540;
+        canvas.height = 720;
 
         const context = canvas.getContext("2d");
         if (!context) {
@@ -186,31 +212,100 @@ function QrGeneratorPanel({
           return;
         }
 
-        context.fillStyle = "#ffffff";
+        context.fillStyle = "#f5f9ff";
         context.fillRect(0, 0, canvas.width, canvas.height);
 
-          context.fillStyle = "#145DA8";
+        context.shadowColor = "rgba(17, 24, 39, 0.08)";
+        context.shadowBlur = 24;
+        context.shadowOffsetY = 10;
+        context.fillStyle = "#ffffff";
+        drawRoundedRect(context, 26, 24, canvas.width - 52, canvas.height - 48, 26);
+        context.shadowColor = "transparent";
+        context.shadowBlur = 0;
+        context.shadowOffsetY = 0;
+
+        context.fillStyle = "rgba(66, 133, 244, 0.035)";
+        drawHexagonPath(context, canvas.width / 2, canvas.height / 2 + 8, 410, 610);
+        context.fill();
+
+        context.lineWidth = 3;
+        context.strokeStyle = "rgba(66, 133, 244, 0.22)";
+        drawHexagonPath(context, canvas.width / 2, canvas.height / 2 + 8, 410, 610);
+        context.stroke();
+
         context.textAlign = "center";
         context.textBaseline = "middle";
-
-        context.font = "700 34px 'Fraunces', serif";
-  context.fillText(headingLine1, canvas.width / 2, 34);
-
-  context.font = "600 18px 'Space Grotesk', sans-serif";
         context.fillStyle = "#162336";
-  context.fillText(headingLine2, canvas.width / 2, 64);
+        context.font = "700 26px 'Space Grotesk', sans-serif";
+        context.fillText("Review us on", canvas.width / 2, 82);
 
-  context.font = "600 16px 'Space Grotesk', sans-serif";
+        context.font = "700 30px 'Space Grotesk', sans-serif";
+        const googleLetters = [
+          { text: "G", color: "#4285F4" },
+          { text: "o", color: "#EA4335" },
+          { text: "o", color: "#FBBC05" },
+          { text: "g", color: "#4285F4" },
+          { text: "l", color: "#34A853" },
+          { text: "e", color: "#EA4335" },
+        ];
+        const reviewText = " Review";
+        const googleWidth = googleLetters.reduce(
+          (sum, letter) => sum + context.measureText(letter.text).width,
+          0
+        );
+        const reviewWidth = context.measureText(reviewText).width;
+        let cursorX = (canvas.width - googleWidth - reviewWidth) / 2;
+
+        googleLetters.forEach(({ text, color }) => {
+          const textWidth = context.measureText(text).width;
+          context.fillStyle = color;
+          context.fillText(text, cursorX + textWidth / 2, 122);
+          cursorX += textWidth;
+        });
+
+        context.fillStyle = "#162336";
+        context.fillText(reviewText, cursorX + reviewWidth / 2, 122);
+
+        const frameSize = 236;
+        const frameX = Math.round((canvas.width - frameSize) / 2);
+        const frameY = 168;
+        const frameGradient = context.createLinearGradient(
+          frameX,
+          frameY,
+          frameX + frameSize,
+          frameY + frameSize
+        );
+        frameGradient.addColorStop(0, "#4285F4");
+        frameGradient.addColorStop(0.35, "#34A853");
+        frameGradient.addColorStop(0.68, "#FBBC05");
+        frameGradient.addColorStop(1, "#EA4335");
+
+        context.fillStyle = frameGradient;
+        drawRoundedRect(context, frameX - 6, frameY - 6, frameSize + 12, frameSize + 12, 22);
+
+        context.fillStyle = "#ffffff";
+        drawRoundedRect(context, frameX, frameY, frameSize, frameSize, 18);
+
+        const qrX = Math.round(frameX + (frameSize - image.width) / 2);
+        const qrY = Math.round(frameY + (frameSize - image.height) / 2);
+        context.drawImage(image, qrX, qrY);
+
+        context.fillStyle = "#162336";
+        context.font = "700 20px 'Space Grotesk', sans-serif";
+        context.fillText(safeBusinessName, canvas.width / 2, frameY + frameSize + 42);
+
+        context.font = "600 15px 'Space Grotesk', sans-serif";
+        const poweredByPrefix = "Powered by ";
+        const poweredByBrand = "WordOnMap";
+        const prefixWidth = context.measureText(poweredByPrefix).width;
+        const brandWidth = context.measureText(poweredByBrand).width;
+        let poweredX = (canvas.width - prefixWidth - brandWidth) / 2;
+
         context.fillStyle = "#5C6880";
-  context.fillText(headingLine3, canvas.width / 2, 90);
-
-  const qrX = Math.round((canvas.width - image.width) / 2);
-  const qrY = topContentHeight + qrTopGap;
-  context.drawImage(image, qrX, qrY);
-
-  context.font = "700 22px 'Space Grotesk', sans-serif";
-  context.fillStyle = "#0B3F78";
-  context.fillText(safeBusinessName, canvas.width / 2, qrY + image.height + 28);
+        context.fillText(poweredByPrefix, poweredX + prefixWidth / 2, frameY + frameSize + 74);
+        poweredX += prefixWidth;
+        context.fillStyle = "#145DA8";
+        context.fillText(poweredByBrand, poweredX + brandWidth / 2, frameY + frameSize + 74);
 
         const downloadUrl = canvas.toDataURL("image/png");
         const anchor = document.createElement("a");
@@ -367,16 +462,36 @@ function QrGeneratorPanel({
       {latestLink && (
         <section className="qr-highlight">
           <div className="qr-block" ref={qrBlockRef}>
-            <p className="qr-title">WordOnMap</p>
-            <p className="qr-tagline">AI Google Review Insights</p>
-            <p className="qr-domain">{qrBrandDomain}</p>
+            <p className="qr-title">Review us on</p>
+            <div className="qr-google-review" aria-label="Google Review">
+              <span className="google-word" aria-hidden="true">
+                <span className="google-blue">G</span>
+                <span className="google-red">o</span>
+                <span className="google-yellow">o</span>
+                <span className="google-blue">g</span>
+                <span className="google-green">l</span>
+                <span className="google-red">e</span>
+              </span>
+              <span className="qr-review-text">Review</span>
+            </div>
             <div className="qr-gap" />
-            <QRCodeSVG value={buildReviewPageUrl(latestLink.slug)} size={160} />
+            <div className="qr-code-frame">
+              <QRCodeSVG
+                value={buildReviewPageUrl(latestLink.slug)}
+                size={168}
+                bgColor="#ffffff"
+                fgColor="#111827"
+                includeMargin
+              />
+            </div>
             <p className="qr-business-name">{qrBusinessName}</p>
+            <p className="qr-powered-by">
+              Powered by <span>WordOnMap</span>
+            </p>
           </div>
 
           <div className="qr-details">
-            <h4>{profile?.businessName || latestLink.businessName || "Your Store"}</h4>
+            <h4>{qrBusinessName || "Your Store"}</h4>
             <p>Created: {formatDate(latestLink.createdAt)}</p>
             <p className="table-sub">
               Place ID: {getPlaceIdForDisplay(latestLink) || "Not resolved yet"}
