@@ -90,7 +90,7 @@ function QrGeneratorPanel({
   const latestLink = useMemo(() => links[0] || null, [links]);
   const isProfileComplete = missingProfileFields.length === 0;
   const qrBusinessName =
-    String(latestLink?.businessName || profile?.businessName || "Business Name").trim() ||
+    String(profile?.businessName || latestLink?.businessName || "Business Name").trim() ||
     "Business Name";
 
   const handleResolveAndPreview = async (event) => {
@@ -114,8 +114,8 @@ function QrGeneratorPanel({
       if (result.placeId) {
         setPendingConfirmation({
           placeId: result.placeId,
-          businessName: result.resolvedBusinessName || profile?.businessName || "",
-          businessLocation: result.resolvedLocation || profile?.businessLocation || "",
+          businessName: profile?.businessName || "",
+          businessLocation: profile?.businessLocation || "",
           googleMapsUrl,
           manualPlaceId: result.placeId,
         });
