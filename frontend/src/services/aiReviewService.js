@@ -140,28 +140,28 @@ function buildFallbackReview({ rating, businessProfile, customerName, extraNotes
   if (normalizedNotes) {
     if (rating >= 4) {
       const leadIn = pickVariation([
-        "I especially liked",
-        "What stood out most was",
-        "I really appreciated",
+        "Honestly loved",
+        "What I really liked was",
+        "Super happy with",
       ]);
       const closing = pickVariation([
-        "Highly recommend this place.",
-        "Would happily recommend this place.",
-        "Definitely worth recommending.",
+        "Would totally recommend 😊",
+        "Would come again for sure 👍",
+        "Definitely recommend this place",
       ]);
       return `${customerIntro}${businessName} was ${tone.adjective}. ${leadIn} ${normalizedNotes}. ${closing}`;
     }
 
     if (rating >= 3) {
       const leadIn = pickVariation([
-        "I appreciated",
-        "One nice touch was",
-        "I liked",
+        "It was nice that",
+        "One good part was",
+        "I liked that",
       ]);
       const closing = pickVariation([
-        "Would recommend this place.",
-        "It is worth trying.",
-        "I would still recommend it.",
+        "Still worth trying",
+        "Not bad overall",
+        "I would still suggest it",
       ]);
       return `${customerIntro}${businessName} was ${tone.adjective} overall. ${leadIn} ${normalizedNotes}. ${closing}`;
     }
@@ -175,9 +175,9 @@ function buildFallbackReview({ rating, businessProfile, customerName, extraNotes
   }
 
   return `${customerIntro}${pickVariation([
-    `${businessName} was ${tone.adjective}. Great team for ${productSentence}. ${tone.recommendation} this place.`,
-    `Had a ${tone.adjective} experience with ${businessName}. Very nice for ${productSentence}. ${tone.recommendation} this place.`,
-    `${businessName} ${tone.outcome}. Good option for ${productSentence}. ${tone.recommendation} this place.`,
+    `${businessName} was ${tone.adjective}. People were polite and helpful. Great for ${productSentence}.`,
+    `Had a ${tone.adjective} experience at ${businessName}. Service felt smooth and friendly.`,
+    `${businessName} ${tone.outcome}. Good spot for ${productSentence}.`,
   ])}`;
 }
 
@@ -194,7 +194,7 @@ function sanitizeGeneratedReview(text) {
     .trim();
 }
 
-function createPrompt({ rating, isSatisfied, businessProfile, customerName, extraNotes }) {
+function createPrompt({ rating, isSatisfied, businessProfile, customerName, extraNotes, variationHint }) {
   const businessName = businessProfile?.businessName || "Business";
   const businessDescription = businessProfile?.businessDescription || "";
   const location = businessProfile?.businessLocation || "";
@@ -221,6 +221,7 @@ function createPrompt({ rating, isSatisfied, businessProfile, customerName, extr
   Rating: ${rating}/5
   Customer Name: ${customerName || "Not provided"}
   Extra Notes: ${extraNotes || "None"}
+  Variation Hint: ${variationHint || "Use a fresh wording style"}
 
   Instructions:
   - Keep it between 15–28 words only
@@ -245,6 +246,8 @@ export async function generateAiReviewSuggestion({
   businessProfile,
   customerName,
   extraNotes,
+  contextKey,
+  variationHint,
 }) {
   const safeRating = Math.max(1, Math.min(5, Number(rating) || 5));
 
@@ -266,6 +269,8 @@ export async function generateAiReviewSuggestion({
         businessProfile,
         customerName,
         extraNotes,
+        contextKey,
+        variationHint,
         topKeywords: seoData.topKeywords,
       }),
     });

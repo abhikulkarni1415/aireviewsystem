@@ -121,7 +121,7 @@ export function generateSeoKeywords(data = {}) {
   };
 }
 
-export function createSeoOptimizedPrompt({ rating, isSatisfied, businessProfile = {}, customerName = "", extraNotes = "" }, topKeywords = []) {
+export function createSeoOptimizedPrompt({ rating, isSatisfied, businessProfile = {}, customerName = "", extraNotes = "", variationHint = "" }, topKeywords = []) {
   const businessName = String(businessProfile?.businessName || "Business").slice(0, 120);
   const businessDescription = String(businessProfile?.businessDescription || "").slice(0, 300);
   const location = String(businessProfile?.businessLocation || "").slice(0, 120);
@@ -149,16 +149,28 @@ export function createSeoOptimizedPrompt({ rating, isSatisfied, businessProfile 
     keywordInstruction = `\n\nSEO OPTIMIZATION: Naturally incorporate 2-3 of these key terms when possible: ${topKeywordsList}. Make it sound authentic and natural - do NOT force keywords or make the review awkward.`;
   }
 
-  return `Write one Google review comment in plain English.
+  return `Generate a Google review comment for this business.
 ${toneInstruction}
 
 Business Name: ${businessName}
 Business Description: ${businessDescription}
-Location: ${location}
-Products: ${products}
+Location: ${location} (do NOT mention pincode, or numbers from location)
+Products/Services: ${products}
 Rating: ${rating}/5
 Customer Name: ${safeCustomerName}
 Extra Notes: ${safeExtraNotes}
-Constraints: 12-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, no emojis. If extra notes are provided, blend them naturally into the sentence instead of simply appending them at the end.${keywordInstruction}
-Output format: return only plain review sentence(s). Do not return React, JSX, HTML, JSON, markdown, labels, or code fences.`;
+Variation Hint: ${variationHint || "Use fresh wording and sentence structure"}
+
+Instructions:
+- Keep it between 15-28 words only
+- Use very simple, everyday spoken English (lemon language)
+- Make it feel genuine and personal, not robotic or promotional
+- Avoid repeating business name more than once
+- Do NOT mention pincode, or numeric location info
+- Add 1-2 relevant emojis only if they feel natural (for example: 😊👍🔥)
+- Keep tone casual and human-like; small imperfections are okay
+- If extra notes are provided, blend them naturally (do not append mechanically)${keywordInstruction}
+
+Output:
+Return only the review sentence. No labels, no formatting, no extra text.`;
 }

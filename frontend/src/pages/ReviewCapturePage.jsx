@@ -14,7 +14,15 @@ import {
 const TEMP_GOOGLE_REVIEW_URL =
   "https://search.google.com/local/writereview?placeid=ChIJN7bAVoGjxTsRIdxg9oYKieg";
 const AI_REVIEW_BATCH_SIZE = 3;
-const AI_REVIEW_MAX_ATTEMPTS = 9;
+const AI_REVIEW_MAX_ATTEMPTS = 18;
+const REVIEW_STYLE_HINTS = [
+  "friendly and warm",
+  "short and casual",
+  "natural and slightly imperfect",
+  "local-customer tone",
+  "simple spoken English",
+  "real-life wording",
+];
 
 function extractPlaceIdFromText(value) {
   const match = String(value || "").match(/ChI[A-Za-z0-9_-]{8,}/);
@@ -192,21 +200,33 @@ function ReviewCapturePage() {
     try {
       const notesForGeneration = notesOverride ?? extraNotes;
       const uniqueDrafts = [];
+      const previousOptionsSet = new Set(
+        (reviewOptions || []).map((draft) => normalizeReviewDraft(draft)).filter(Boolean)
+      );
+      const batchToken = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
       for (let attempt = 0; attempt < AI_REVIEW_MAX_ATTEMPTS; attempt += 1) {
         if (uniqueDrafts.length >= AI_REVIEW_BATCH_SIZE) {
           break;
         }
 
+        const styleHint = REVIEW_STYLE_HINTS[attempt % REVIEW_STYLE_HINTS.length];
+
         const generated = await generateAiReviewSuggestion({
           rating: ratingValue,
           businessProfile,
           customerName,
           extraNotes: notesForGeneration,
+          contextKey: slug,
+          variationHint: `Batch ${batchToken}, option ${attempt + 1}, style ${styleHint}`,
         });
         const normalizedDraft = normalizeReviewDraft(generated?.text);
 
-        if (normalizedDraft && !uniqueDrafts.includes(normalizedDraft)) {
+        if (
+          normalizedDraft &&
+          !uniqueDrafts.includes(normalizedDraft) &&
+          !previousOptionsSet.has(normalizedDraft)
+        ) {
           uniqueDrafts.push(normalizedDraft);
         }
       }
@@ -219,10 +239,34 @@ function ReviewCapturePage() {
         throw new Error("Unable to generate review. Please try again.");
       }
 
-      const nextOptions = uniqueDrafts.slice(0, AI_REVIEW_BATCH_SIZE);
-      while (nextOptions.length < AI_REVIEW_BATCH_SIZE) {
-        nextOptions.push(uniqueDrafts[nextOptions.length % uniqueDrafts.length]);
+      if (uniqueDrafts.length < AI_REVIEW_BATCH_SIZE) {
+        for (let attempt = 0; attempt < AI_REVIEW_MAX_ATTEMPTS; attempt += 1) {
+          if (uniqueDrafts.length >= AI_REVIEW_BATCH_SIZE) {
+            break;
+          }
+
+          const styleHint = REVIEW_STYLE_HINTS[(attempt + 2) % REVIEW_STYLE_HINTS.length];
+          const generated = await generateAiReviewSuggestion({
+            rating: ratingValue,
+            businessProfile,
+            customerName,
+            extraNotes: notesForGeneration,
+            contextKey: slug,
+            variationHint: `Backup ${batchToken}, option ${attempt + 1}, style ${styleHint}`,
+          });
+          const normalizedDraft = normalizeReviewDraft(generated?.text);
+
+          if (normalizedDraft && !uniqueDrafts.includes(normalizedDraft)) {
+            uniqueDrafts.push(normalizedDraft);
+          }
+        }
       }
+
+      if (uniqueDrafts.length < AI_REVIEW_BATCH_SIZE) {
+        throw new Error("Could not generate 3 fresh review options. Please try again.");
+      }
+
+      const nextOptions = uniqueDrafts.slice(0, AI_REVIEW_BATCH_SIZE);
       setReviewOptions(nextOptions);
       setSelectedReviewOption(0);
       setReviewText(nextOptions[0]);
@@ -490,6 +534,7 @@ function ReviewCapturePage() {
               {generating ? "Generating..." : "Generate Review Suggestions"}
             </button>
 
+            {/*
             <button
               className={`btn ${copied ? "btn-success" : "btn-outline"}`}
               onClick={handleCopyReview}
@@ -507,6 +552,7 @@ function ReviewCapturePage() {
                 </>
               )}
             </button>
+            */}
 
             <button
               className="btn btn-primary"

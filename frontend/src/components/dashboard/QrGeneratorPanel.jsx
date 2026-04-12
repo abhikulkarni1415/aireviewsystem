@@ -55,21 +55,6 @@ function drawRoundedRect(context, x, y, width, height, radius, fill = true) {
   }
 }
 
-function drawHexagonPath(context, centerX, centerY, width, height) {
-  const halfWidth = width / 2;
-  const halfHeight = height / 2;
-  const shoulder = height * 0.18;
-
-  context.beginPath();
-  context.moveTo(centerX, centerY - halfHeight);
-  context.lineTo(centerX + halfWidth, centerY - halfHeight + shoulder);
-  context.lineTo(centerX + halfWidth, centerY + halfHeight - shoulder);
-  context.lineTo(centerX, centerY + halfHeight);
-  context.lineTo(centerX - halfWidth, centerY + halfHeight - shoulder);
-  context.lineTo(centerX - halfWidth, centerY - halfHeight + shoulder);
-  context.closePath();
-}
-
 function QrGeneratorPanel({
   profile,
   links,
@@ -223,15 +208,6 @@ function QrGeneratorPanel({
         context.shadowColor = "transparent";
         context.shadowBlur = 0;
         context.shadowOffsetY = 0;
-
-        context.fillStyle = "rgba(66, 133, 244, 0.035)";
-        drawHexagonPath(context, canvas.width / 2, canvas.height / 2 + 8, 410, 610);
-        context.fill();
-
-        context.lineWidth = 3;
-        context.strokeStyle = "rgba(66, 133, 244, 0.22)";
-        drawHexagonPath(context, canvas.width / 2, canvas.height / 2 + 8, 410, 610);
-        context.stroke();
 
         context.textAlign = "center";
         context.textBaseline = "middle";

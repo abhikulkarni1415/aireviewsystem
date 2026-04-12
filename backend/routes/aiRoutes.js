@@ -12,6 +12,10 @@ const aiRuntimeState = {
   lastSuccessfulAt: 0,
   lastAttemptAt: 0,
 };
+const MAX_UNIQUE_ATTEMPTS = 3;
+const RECENT_REVIEWS_LIMIT = 40;
+const RECENT_REVIEWS_TTL_MS = 6 * 60 * 60 * 1000;
+const recentReviewsByContext = new Map();
 
 /** Tighter rate limit on AI generation (20 req/min per IP). */
 const aiLimiter = rateLimit({
@@ -98,28 +102,28 @@ function buildFallbackReview({ rating, businessProfile, customerName, extraNotes
   if (normalizedNotes) {
     if (rating >= 4) {
       const leadIn = pickVariation([
-        "I especially liked",
-        "What stood out most was",
-        "I really appreciated",
+        "Honestly loved",
+        "What I really liked was",
+        "Super happy with",
       ]);
       const closing = pickVariation([
-        "Highly recommend this place.",
-        "Would happily recommend this place.",
-        "Definitely worth recommending.",
+        "Would totally recommend 😊",
+        "Would come again for sure 👍",
+        "Definitely recommend this place",
       ]);
       return `${customerIntro}${businessName} was ${tone.adjective}. ${leadIn} ${normalizedNotes}. ${closing}`;
     }
 
     if (rating >= 3) {
       const leadIn = pickVariation([
-        "I appreciated",
-        "One nice touch was",
-        "I liked",
+        "It was nice that",
+        "One good part was",
+        "I liked that",
       ]);
       const closing = pickVariation([
-        "Would recommend this place.",
-        "It is worth trying.",
-        "I would still recommend it.",
+        "Still worth trying",
+        "Not bad overall",
+        "I would still suggest it",
       ]);
       return `${customerIntro}${businessName} was ${tone.adjective} overall. ${leadIn} ${normalizedNotes}. ${closing}`;
     }
@@ -133,9 +137,9 @@ function buildFallbackReview({ rating, businessProfile, customerName, extraNotes
   }
 
   return `${customerIntro}${pickVariation([
-    `${businessName} was ${tone.adjective}. Great team for ${productSentence}. ${tone.recommendation} this place.`,
-    `Had a ${tone.adjective} experience with ${businessName}. Very nice for ${productSentence}. ${tone.recommendation} this place.`,
-    `${businessName} ${tone.outcome}. Good option for ${productSentence}. ${tone.recommendation} this place.`,
+    `${businessName} was ${tone.adjective}. People were polite and helpful. Great for ${productSentence}.`,
+    `Had a ${tone.adjective} experience at ${businessName}. Service felt smooth and friendly.`,
+    `${businessName} ${tone.outcome}. Good spot for ${productSentence}.`,
   ])}`;
 }
 
@@ -147,6 +151,56 @@ function sanitizeReview(text) {
     .replace(/\s+/g, " ")
     .replace(/^["'`]+|["'`]+$/g, "")
     .trim();
+}
+
+function normalizeReviewKey(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function pruneRecentReviewContexts() {
+  const now = Date.now();
+  for (const [key, value] of recentReviewsByContext.entries()) {
+    if (!value || now - Number(value.updatedAt || 0) > RECENT_REVIEWS_TTL_MS) {
+      recentReviewsByContext.delete(key);
+    }
+  }
+}
+
+function hasRecentReviewForContext(contextKey, reviewText) {
+  if (!contextKey) return false;
+  pruneRecentReviewContexts();
+  const bucket = recentReviewsByContext.get(contextKey);
+  if (!bucket || !Array.isArray(bucket.items)) return false;
+
+  const normalized = normalizeReviewKey(reviewText);
+  if (!normalized) return false;
+  return bucket.items.includes(normalized);
+}
+
+function rememberReviewForContext(contextKey, reviewText) {
+  if (!contextKey) return;
+  pruneRecentReviewContexts();
+  const normalized = normalizeReviewKey(reviewText);
+  if (!normalized) return;
+
+  const existing = recentReviewsByContext.get(contextKey);
+  const items = Array.isArray(existing?.items) ? [...existing.items] : [];
+  if (!items.includes(normalized)) {
+    items.push(normalized);
+  }
+
+  if (items.length > RECENT_REVIEWS_LIMIT) {
+    items.splice(0, items.length - RECENT_REVIEWS_LIMIT);
+  }
+
+  recentReviewsByContext.set(contextKey, {
+    items,
+    updatedAt: Date.now(),
+  });
 }
 
 function buildPrompt({ rating, isSatisfied, businessProfile, customerName, extraNotes }) {
@@ -189,26 +243,62 @@ Output format: return only plain review sentence(s). Do not return React, JSX, H
 // POST /api/ai/generate-review
 // ---------------------------------------------------------------------------
 router.post("/generate-review", aiLimiter, async (req, res) => {
-  const { rating, isSatisfied, businessProfile, customerName, extraNotes, topKeywords } = req.body ?? {};
+  const {
+    rating,
+    isSatisfied,
+    businessProfile,
+    customerName,
+    extraNotes,
+    topKeywords,
+    variationHint,
+    contextKey,
+  } = req.body ?? {};
 
   const safeRating = Math.max(1, Math.min(5, Number(rating) || 5));
+  const safeContextKey = String(contextKey || "").trim().slice(0, 120);
+
+  const buildUniqueFallback = () => {
+    for (let attempt = 0; attempt < MAX_UNIQUE_ATTEMPTS * 2; attempt += 1) {
+      const fallback = sanitizeReview(
+        buildFallbackReview({ rating: safeRating, businessProfile, customerName, extraNotes })
+      );
+
+      if (!fallback) {
+        continue;
+      }
+
+      if (!safeContextKey || !hasRecentReviewForContext(safeContextKey, fallback)) {
+        rememberReviewForContext(safeContextKey, fallback);
+        return fallback;
+      }
+    }
+
+    const fallback = sanitizeReview(
+      buildFallbackReview({ rating: safeRating, businessProfile, customerName, extraNotes })
+    );
+    rememberReviewForContext(safeContextKey, fallback);
+    return fallback;
+  };
 
   if (!canCallProvider()) {
     return res.json({
-      text: buildFallbackReview({ rating: safeRating, businessProfile, customerName, extraNotes }),
+      text: buildUniqueFallback(),
       topKeywords: topKeywords || [],
       provider: "demo",
     });
   }
 
-  // Use SEO-optimized prompt with keywords
-  const prompt = createSeoOptimizedPrompt({
-    rating: safeRating,
-    isSatisfied,
-    businessProfile,
-    customerName,
-    extraNotes,
-  }, topKeywords || []);
+  const prompt = createSeoOptimizedPrompt(
+    {
+      rating: safeRating,
+      isSatisfied,
+      businessProfile,
+      customerName,
+      extraNotes,
+      variationHint,
+    },
+    topKeywords || []
+  );
 
   const requestConfig =
     AI_PROVIDER === "groq"
@@ -221,74 +311,94 @@ router.post("/generate-review", aiLimiter, async (req, res) => {
           model: AI_MODEL || "gpt-4o-mini",
         };
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 20_000);
-
   try {
-    aiRuntimeState.lastAttemptAt = Date.now();
+    for (let attempt = 0; attempt < MAX_UNIQUE_ATTEMPTS; attempt += 1) {
+      aiRuntimeState.lastAttemptAt = Date.now();
 
-    const response = await fetch(requestConfig.endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${AI_API_KEY}`,
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: requestConfig.model,
-        messages: [
-          {
-            role: "system",
-            content: "You are an assistant that writes concise Google review comments.",
-          },
-          { role: "user", content: prompt },
-        ],
-        temperature: 0.75,
-      }),
-    });
+      const attemptPrompt =
+        attempt === 0
+          ? prompt
+          : `${prompt}\nRetry variation token: ${Date.now()}-${Math.random()
+              .toString(36)
+              .slice(2, 10)}-${attempt}. Use noticeably different wording than previous attempts.`;
 
-    clearTimeout(timeoutId);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20_000);
 
-    if (!response.ok) {
-      let errMessage = `${AI_PROVIDER.toUpperCase()} request failed (${response.status})`;
       try {
-        const contentType = String(response.headers.get("content-type") || "");
-        if (contentType.includes("application/json")) {
-          const errData = await response.json();
-          if (errData?.error?.message) errMessage = errData.error.message;
+        const response = await fetch(requestConfig.endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: `Bearer ${AI_API_KEY}`,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: requestConfig.model,
+            messages: [
+              {
+                role: "system",
+                content: "You are an assistant that writes concise Google review comments.",
+              },
+              { role: "user", content: attemptPrompt },
+            ],
+            temperature: 0.85,
+          }),
+        });
+
+        clearTimeout(timeoutId);
+
+        if (!response.ok) {
+          let errMessage = `${AI_PROVIDER.toUpperCase()} request failed (${response.status})`;
+          try {
+            const contentType = String(response.headers.get("content-type") || "");
+            if (contentType.includes("application/json")) {
+              const errData = await response.json();
+              if (errData?.error?.message) errMessage = errData.error.message;
+            }
+          } catch (_) {}
+          throw new Error(errMessage);
         }
-      } catch (_) {}
-      throw new Error(errMessage);
-    }
 
-    const payload = await response.json();
-    const text = payload?.choices?.[0]?.message?.content;
+        const payload = await response.json();
+        const cleaned = sanitizeReview(payload?.choices?.[0]?.message?.content);
+        if (!cleaned) {
+          continue;
+        }
 
-    if (typeof text === "string" && text.trim()) {
-      const cleaned = sanitizeReview(text);
-      if (cleaned) {
+        if (safeContextKey && hasRecentReviewForContext(safeContextKey, cleaned)) {
+          continue;
+        }
+
+        rememberReviewForContext(safeContextKey, cleaned);
         aiRuntimeState.lastProviderError = "";
         aiRuntimeState.lastSuccessfulAt = Date.now();
         return res.json({ text: cleaned, topKeywords: topKeywords || [], provider: AI_PROVIDER });
+      } catch (attemptError) {
+        clearTimeout(timeoutId);
+
+        if (attemptError?.name === "AbortError") {
+          if (attempt === MAX_UNIQUE_ATTEMPTS - 1) {
+            aiRuntimeState.lastProviderError = "AI request timed out.";
+            return res.status(504).json({ error: "AI request timed out." });
+          }
+          continue;
+        }
+
+        if (attempt === MAX_UNIQUE_ATTEMPTS - 1) {
+          throw attemptError;
+        }
       }
     }
 
-    throw new Error("AI response did not include review text.");
+    throw new Error("Could not generate a unique review text.");
   } catch (error) {
-    clearTimeout(timeoutId);
-
-    if (error?.name === "AbortError") {
-      aiRuntimeState.lastProviderError = "AI request timed out.";
-      return res.status(504).json({ error: "AI request timed out." });
-    }
-
     const fallbackReason = error instanceof Error ? error.message : "AI provider unavailable.";
     aiRuntimeState.lastProviderError = fallbackReason;
 
-    // Fallback to demo review so the user always gets a result
     return res.json({
-      text: buildFallbackReview({ rating: safeRating, businessProfile, customerName, extraNotes }),
+      text: buildUniqueFallback(),
       topKeywords: topKeywords || [],
       provider: "demo",
       fallbackReason,
