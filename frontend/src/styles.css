@@ -1523,6 +1523,34 @@ button {
   resize: vertical;
 }
 
+.review-options-grid {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.review-option-chip {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #344256;
+  padding: 0.7rem 0.8rem;
+  cursor: pointer;
+  line-height: 1.45;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.review-option-chip:hover {
+  border-color: rgba(20, 93, 168, 0.34);
+}
+
+.review-option-chip-active {
+  border-color: rgba(20, 93, 168, 0.56);
+  background: rgba(224, 238, 255, 0.6);
+  box-shadow: 0 0 0 3px rgba(20, 93, 168, 0.08);
+}
+
 .satisfaction-question {
   text-align: center;
 }

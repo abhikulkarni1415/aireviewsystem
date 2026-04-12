@@ -211,18 +211,28 @@ function createPrompt({ rating, isSatisfied, businessProfile, customerName, extr
       toneInstruction = "Use the rating as the primary tone guide. Rating is " + rating + "/5.";
     }
 
-    return `Write one Google review comment in plain English.
+    return `Generate a Google review comment for this business.
   ${toneInstruction}
 
   Business Name: ${businessName}
   Business Description: ${businessDescription}
-  Location: ${location}
-  Products: ${products}
+  Location: ${location} (do NOT mention pincode, or numbers from location)
+  Products/Services: ${products}
   Rating: ${rating}/5
   Customer Name: ${customerName || "Not provided"}
   Extra Notes: ${extraNotes || "None"}
-  Constraints: 15-28 words, short and sweet, use very simple layman language ("lemon language" style), authentic tone, no hashtags, emojis with proper meaning.
-  Output format: return only plain review sentence(s). Do not return React, JSX, HTML, JSON, markdown, labels, or code fences.`;
+
+  Instructions:
+  - Keep it between 15–28 words only
+  - Use very simple, everyday spoken English (like how normal people talk)
+  - Make it feel genuine and personal, not robotic or promotional
+  - Avoid repeating business name more than once
+  - Do NOT mention pincode, or numeric location info
+  - Add 1–2 relevant emojis only if they feel natural (e.g. 😊👍🔥)
+  - Keep tone casual, slightly imperfect if needed (human-like)
+
+  Output:
+  Return only the review sentence. No labels, no formatting, no extra text.`;
 }
 
 /**

@@ -22,6 +22,7 @@ function PaymentPanel({ onStartCheckout, latestPayment, processing }) {
       <p>
         Select a plan to activate your QR links for the chosen subscription duration.
       </p>
+      <p className="small-note">Charges and taxes excluded.</p>
 
       <div className="plan-grid">
         {paymentPlans.map((plan) => (

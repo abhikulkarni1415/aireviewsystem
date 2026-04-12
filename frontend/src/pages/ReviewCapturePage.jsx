@@ -13,6 +13,8 @@ import {
 
 const TEMP_GOOGLE_REVIEW_URL =
   "https://search.google.com/local/writereview?placeid=ChIJN7bAVoGjxTsRIdxg9oYKieg";
+const AI_REVIEW_BATCH_SIZE = 3;
+const AI_REVIEW_MAX_ATTEMPTS = 9;
 
 function extractPlaceIdFromText(value) {
   const match = String(value || "").match(/ChI[A-Za-z0-9_-]{8,}/);
@@ -61,6 +63,10 @@ function formatDate(timestamp) {
   return new Date(timestamp).toLocaleString();
 }
 
+function normalizeReviewDraft(text) {
+  return String(text || "").replace(/\s+/g, " ").trim();
+}
+
 function ReviewCapturePage() {
   const { slug } = useParams();
 
@@ -73,6 +79,8 @@ function ReviewCapturePage() {
   const [rating, setRating] = useState(5);
   const [extraNotes, setExtraNotes] = useState("");
   const [reviewText, setReviewText] = useState("");
+  const [reviewOptions, setReviewOptions] = useState([]);
+  const [selectedReviewOption, setSelectedReviewOption] = useState(-1);
   const [copied, setCopied] = useState(false);
 
   const [generating, setGenerating] = useState(false);
@@ -80,6 +88,7 @@ function ReviewCapturePage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
    const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+  const generationRequestRef = useRef(0);
 
     // Debounce timer ref for auto-regenerating review after user stops typing in extraNotes
     const debounceTimerRef = useRef(null);
@@ -141,6 +150,8 @@ function ReviewCapturePage() {
   useEffect(() => {
     setExtraNotes("");
     setReviewText("");
+    setReviewOptions([]);
+    setSelectedReviewOption(-1);
     setCopied(false);
     setStatusMessage("");
     setErrorMessage("");
@@ -172,24 +183,62 @@ function ReviewCapturePage() {
   };
 
   const generateReview = async (ratingValue = rating, notesOverride = null) => {
+    const requestId = generationRequestRef.current + 1;
+    generationRequestRef.current = requestId;
     setGenerating(true);
     setErrorMessage("");
+    setStatusMessage("");
 
     try {
       const notesForGeneration = notesOverride ?? extraNotes;
-      const generated = await generateAiReviewSuggestion({
-        rating: ratingValue,
-        businessProfile,
-        customerName,
-        extraNotes: notesForGeneration,
-      });
+      const uniqueDrafts = [];
 
-      setReviewText(generated.text);
+      for (let attempt = 0; attempt < AI_REVIEW_MAX_ATTEMPTS; attempt += 1) {
+        if (uniqueDrafts.length >= AI_REVIEW_BATCH_SIZE) {
+          break;
+        }
+
+        const generated = await generateAiReviewSuggestion({
+          rating: ratingValue,
+          businessProfile,
+          customerName,
+          extraNotes: notesForGeneration,
+        });
+        const normalizedDraft = normalizeReviewDraft(generated?.text);
+
+        if (normalizedDraft && !uniqueDrafts.includes(normalizedDraft)) {
+          uniqueDrafts.push(normalizedDraft);
+        }
+      }
+
+      if (generationRequestRef.current !== requestId) {
+        return;
+      }
+
+      if (!uniqueDrafts.length) {
+        throw new Error("Unable to generate review. Please try again.");
+      }
+
+      const nextOptions = uniqueDrafts.slice(0, AI_REVIEW_BATCH_SIZE);
+      while (nextOptions.length < AI_REVIEW_BATCH_SIZE) {
+        nextOptions.push(uniqueDrafts[nextOptions.length % uniqueDrafts.length]);
+      }
+      setReviewOptions(nextOptions);
+      setSelectedReviewOption(0);
+      setReviewText(nextOptions[0]);
+      setStatusMessage("Generated 3 AI review options. Select one and edit if needed.");
     } catch (error) {
       setErrorMessage(error.message || "Unable to generate review. Please try again.");
     } finally {
-      setGenerating(false);
+      if (generationRequestRef.current === requestId) {
+        setGenerating(false);
+      }
     }
+  };
+
+  const handleSelectReviewOption = (draft, index) => {
+    setSelectedReviewOption(index);
+    setReviewText(draft);
   };
 
   const handleCopyReview = async () => {
@@ -228,8 +277,8 @@ function ReviewCapturePage() {
       return;
     }
 
-    // Check rating - if less than 3, save as feedback instead
-    if (rating < 3) {
+    // Check rating - if less than or equal to 3, save as feedback instead
+    if (rating <= 3) {
       setErrorMessage("");
       setStatusMessage("");
       setSubmitting(true);
@@ -391,6 +440,30 @@ function ReviewCapturePage() {
           </div>
 
           <div className="form-group">
+            <label className="form-label">AI Review Options</label>
+            {reviewOptions.length ? (
+              <div className="review-options-grid">
+                {reviewOptions.map((draft, index) => (
+                  <button
+                    key={`${index}-${draft.slice(0, 24)}`}
+                    type="button"
+                    className={
+                      selectedReviewOption === index
+                        ? "review-option-chip review-option-chip-active"
+                        : "review-option-chip"
+                    }
+                    onClick={() => handleSelectReviewOption(draft, index)}
+                  >
+                    Option {index + 1}: {draft}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="small-note">No AI options yet. Click Generate with AI to create 3 drafts.</p>
+            )}
+          </div>
+
+          <div className="form-group">
             <label className="form-label">Review Preview</label>
             <textarea
               value={reviewText}
@@ -414,7 +487,7 @@ function ReviewCapturePage() {
               disabled={generating || feedbackSubmitted}
             >
               <WandSparkles size={16} />
-              {generating ? "Generating..." : "Generate with AI"}
+              {generating ? "Generating..." : "Generate Review Suggestions"}
             </button>
 
             <button
@@ -440,13 +513,13 @@ function ReviewCapturePage() {
               onClick={handleOpenGoogleReview}
               disabled={!reviewText.trim() || submitting || feedbackSubmitted}
             >
-              {submitting ? "Submitting..." : rating < 3 ? "Submit Feedback" : "Open Google Review"}
-              {rating >= 3 && <ExternalLink size={16} />}
+              {submitting ? "Submitting..." : rating <= 3 ? "Submit Feedback" : "Open Google Review"}
+              {rating > 3 && <ExternalLink size={16} />}
             </button>
           </div>
 
           <p className="form-info">
-            {rating < 3
+            {rating <= 3
               ? "Your feedback will be saved securely. We take all feedback seriously and use it to improve."
               : "Your review will be copied to your clipboard and the Google review page will open. Click the comment box and paste."}
           </p>

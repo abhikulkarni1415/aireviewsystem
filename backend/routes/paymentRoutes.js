@@ -31,6 +31,19 @@ const paymentLimiter = rateLimit({
   message: { error: "Too many payment requests. Please wait and try again." },
 });
 
+const PLAN_CATALOG = {
+  halfyearly: {
+    id: "halfyearly",
+    amountInr: 2000,
+    durationMonths: 6,
+  },
+  yearly: {
+    id: "yearly",
+    amountInr: 3500,
+    durationMonths: 12,
+  },
+};
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -84,6 +97,11 @@ function normalizeAmountInPaise(amountInr) {
   }
 
   return Math.round(parsed * 100);
+}
+
+function resolvePlan(planId) {
+  const safePlanId = String(planId || "").trim().toLowerCase();
+  return PLAN_CATALOG[safePlanId] || null;
 }
 
 function sanitizeReceiptText(value) {
@@ -182,8 +200,21 @@ router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
     return res.status(400).json({ error: "Invalid amountInr. Amount must be greater than zero." });
   }
 
-  const safeMonths = normalizeDurationMonths(durationMonths);
-  const safePlanId = String(planId).trim();
+  const selectedPlan = resolvePlan(planId);
+  if (!selectedPlan) {
+    return res.status(400).json({ error: "Invalid plan selected." });
+  }
+
+  const safePlanId = selectedPlan.id;
+  const safeMonths = selectedPlan.durationMonths;
+  if (amountPaise !== normalizeAmountInPaise(selectedPlan.amountInr)) {
+    return res.status(400).json({ error: "Invalid amount for selected plan." });
+  }
+
+  if (normalizeDurationMonths(durationMonths) !== safeMonths) {
+    return res.status(400).json({ error: "Invalid duration for selected plan." });
+  }
+
   const receipt = sanitizeReceiptText(`rcpt_${ownerUid}_${Date.now()}`);
   const bypassEnabled = isBypassEnabled();
 
@@ -204,7 +235,7 @@ router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
         id: orderId,
         ownerUid,
         planId: safePlanId,
-        amountInr: Number(amountInr),
+        amountInr: selectedPlan.amountInr,
         amountPaise,
         durationMonths: safeMonths,
         status: "created",
@@ -242,7 +273,7 @@ router.post("/create-order", paymentLimiter, verifyAuth, async (req, res) => {
       id: order.id,
       ownerUid,
       planId: safePlanId,
-      amountInr: Number(amountInr),
+      amountInr: selectedPlan.amountInr,
       amountPaise,
       durationMonths: safeMonths,
       status: "created",
@@ -316,7 +347,20 @@ router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
     return res.status(400).json({ error: "Payment signature verification failed." });
   }
 
-  const safeMonths = normalizeDurationMonths(durationMonths);
+  const selectedPlan = resolvePlan(planId);
+  if (!selectedPlan) {
+    return res.status(400).json({ error: "Invalid plan selected." });
+  }
+
+  const safeMonths = selectedPlan.durationMonths;
+  if (normalizeAmountInPaise(amountInr) !== normalizeAmountInPaise(selectedPlan.amountInr)) {
+    return res.status(400).json({ error: "Invalid amount for selected plan." });
+  }
+
+  if (normalizeDurationMonths(durationMonths) !== safeMonths) {
+    return res.status(400).json({ error: "Invalid duration for selected plan." });
+  }
+
   const startedAt = Date.now();
   const endsAt = addMonths(startedAt, safeMonths);
   const ownerUid = req.uid;
@@ -327,8 +371,8 @@ router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
   const transaction = {
     id: createTransactionId(),
     ownerUid,
-    planId: String(planId).trim(),
-    amountInr: Number(amountInr),
+    planId: selectedPlan.id,
+    amountInr: selectedPlan.amountInr,
     durationMonths: safeMonths,
     subscriptionStartAt: startedAt,
     subscriptionEndAt: endsAt,
@@ -357,7 +401,7 @@ router.post("/verify", paymentLimiter, verifyAuth, async (req, res) => {
           verifiedAt: Date.now(),
           paymentId: safePaymentId,
           ownerUid,
-          planId: String(planId).trim(),
+          planId: selectedPlan.id,
           gatewayMode: bypassEnabled ? "bypass" : getGatewayMode(),
         },
         { merge: true }

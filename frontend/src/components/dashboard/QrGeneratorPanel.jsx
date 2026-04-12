@@ -114,8 +114,8 @@ function QrGeneratorPanel({
       if (result.placeId) {
         setPendingConfirmation({
           placeId: result.placeId,
-          businessName: profile?.businessName || "",
-          businessLocation: profile?.businessLocation || "",
+          businessName: result.resolvedBusinessName || profile?.businessName || "",
+          businessLocation: result.resolvedLocation || profile?.businessLocation || "",
           googleMapsUrl,
           manualPlaceId: result.placeId,
         });
