@@ -34,12 +34,12 @@ const paymentLimiter = rateLimit({
 const PLAN_CATALOG = {
   halfyearly: {
     id: "halfyearly",
-    amountInr: 2000,
+    amountInr: 1999,
     durationMonths: 6,
   },
   yearly: {
     id: "yearly",
-    amountInr: 3500,
+    amountInr: 3499,
     durationMonths: 12,
   },
 };
